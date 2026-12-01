@@ -421,6 +421,19 @@ export function createSocialGraph({
     const photo = cleanPhoto(payload.photo)
     if (photo?.error) return { status: 400, body: { error: photo.error } }
     const g = graph()
+    const key = foodKey(restaurant, dish)
+    const existing = g.ratings.find((row) => row.userId === userId && foodKey(row.restaurant_name, row.dish_name) === key)
+    if (existing) {
+      existing.rating = ratingValue
+      existing.note = String(payload.note || payload.caption || '').trim().slice(0, 280)
+      existing.photo = photo || null
+      existing.area = String(payload.area || payload.neighborhood || '').trim().slice(0, 80) || existing.area || null
+      existing.rated_at = now()
+      existing.restaurant_name = restaurant
+      existing.dish_name = dish
+      save(g)
+      return { status: 200, body: { rating: existing, updated: true } }
+    }
     const rating = {
       id: id(),
       userId,
@@ -589,6 +602,109 @@ export function createSocialGraph({
     })
   }
 
+  function restaurantKey(name) {
+    return String(name || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+  }
+
+  function ownRatings(userId) {
+    return graph().ratings.filter((rating) => rating.userId === userId)
+  }
+
+  function foldersFor(userId) {
+    const groups = new Map()
+    for (const rating of ownRatings(userId)) {
+      const key = restaurantKey(rating.restaurant_name)
+      if (!key) continue
+      if (!groups.has(key)) groups.set(key, [])
+      groups.get(key).push(rating)
+    }
+    return [...groups.values()].map((ratings) => {
+      const latest = [...ratings].sort((a, b) => String(b.rated_at).localeCompare(String(a.rated_at)))[0]
+      const average = Math.round((ratings.reduce((sum, rating) => sum + Number(rating.rating), 0) / ratings.length) * 10) / 10
+      return {
+        restaurant: latest.restaurant_name,
+        count: ratings.length,
+        average,
+        updatedAt: latest.rated_at
+      }
+    }).sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)))
+  }
+
+  function guardFolders(viewerId, userId) {
+    if (!userId) return { status: 401, body: { error: 'Sign in required', folders: [] } }
+    const viewed = profile(viewerId, userId)
+    if (viewed.status !== 200) return viewed
+    if (!viewed.body.canView) return { status: 403, body: { error: 'This account is private', folders: [] } }
+    return null
+  }
+
+  function ratingFolders(viewerId, userId) {
+    const denied = guardFolders(viewerId, userId)
+    if (denied) return denied
+    return { status: 200, body: { folders: foldersFor(userId) } }
+  }
+
+  function ratingFolder(viewerId, userId, restaurant) {
+    const denied = guardFolders(viewerId, userId)
+    if (denied) return denied
+    const key = restaurantKey(restaurant)
+    const ratings = ownRatings(userId)
+      .filter((rating) => restaurantKey(rating.restaurant_name) === key)
+      .map((rating) => ({
+        id: rating.id,
+        dish_name: rating.dish_name,
+        restaurant_name: rating.restaurant_name,
+        rating: rating.rating,
+        note: rating.note || '',
+        photo: rating.photo || null,
+        rated_at: rating.rated_at
+      }))
+      .sort((a, b) => b.rating - a.rating || String(b.rated_at).localeCompare(String(a.rated_at)))
+    if (!ratings.length) return { status: 404, body: { error: 'No ratings', ratings: [] } }
+    return { status: 200, body: { restaurant: ratings[0].restaurant_name, ratings } }
+  }
+
+  function deleteRating(userId, ratingId) {
+    if (!userId) return { status: 401, body: { error: 'Sign in required' } }
+    const g = graph()
+    const rating = g.ratings.find((row) => row.id === ratingId && row.userId === userId)
+    if (!rating) return { status: 404, body: { error: 'Rating not found' } }
+    g.ratings = g.ratings.filter((row) => row.id !== ratingId)
+    save(g)
+    return { status: 200, body: { ok: true } }
+  }
+
+  function csvCell(value) {
+    const text = String(value ?? '')
+    return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
+  }
+
+  function exportRatings(userId, format = 'json') {
+    if (!userId) return { status: 401, body: { error: 'Sign in required' } }
+    const folders = foldersFor(userId).map((folder) => ({
+      restaurant: folder.restaurant,
+      average: folder.average,
+      ratings: ownRatings(userId)
+        .filter((rating) => restaurantKey(rating.restaurant_name) === restaurantKey(folder.restaurant))
+        .map((rating) => ({
+          dish: rating.dish_name,
+          score: rating.rating,
+          date: rating.rated_at,
+          note: rating.note || ''
+        }))
+    }))
+    if (format === 'csv') {
+      const lines = ['restaurant,dish,score,date,note']
+      for (const folder of folders) {
+        for (const rating of folder.ratings) {
+          lines.push([folder.restaurant, rating.dish, rating.score, rating.date, rating.note].map(csvCell).join(','))
+        }
+      }
+      return { status: 200, body: { format: 'csv', filename: 'ratings.csv', content: lines.join('\n') } }
+    }
+    return { status: 200, body: { format: 'json', filename: 'ratings.json', content: JSON.stringify(folders, null, 2) } }
+  }
+
   function listRatings(viewerId, filters) {
     if (filters?.userId) {
       const viewed = profile(viewerId, filters.userId)
@@ -648,6 +764,10 @@ export function createSocialGraph({
     savePlace,
     removeSave,
     listRatings,
+    ratingFolders,
+    ratingFolder,
+    deleteRating,
+    exportRatings,
     purge,
     clearOwn,
     canView

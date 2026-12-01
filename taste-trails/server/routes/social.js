@@ -1,6 +1,7 @@
 import express from 'express'
 import { resolveAuth } from './auth.js'
 import { getSocialGraph } from '../../src/services/socialGraph.js'
+import { getIngestionPipeline } from '../../src/services/ingestionPipeline.js'
 
 const router = express.Router()
 
@@ -197,6 +198,49 @@ router.delete('/saves/:id', async (req, res) => {
   const viewer = await viewerFrom(req, res, { required: true })
   if (!viewer) return
   return send(res, getSocialGraph().removeSave(viewer.id, req.params.id))
+})
+
+function withPhotos(result) {
+  if (result.status !== 200 || !Array.isArray(result.body?.folders)) return result
+  let catalog = null
+  try { catalog = getIngestionPipeline().catalog } catch { catalog = null }
+  return {
+    ...result,
+    body: {
+      ...result.body,
+      folders: result.body.folders.map((folder) => {
+        const row = catalog?.restaurantByName?.(folder.restaurant)
+        const photo = row?.photo_url ? { url: row.photo_url, source: row.photo_source || null, attribution: row.photo_attribution || null } : null
+        return { ...folder, photo }
+      })
+    }
+  }
+}
+
+router.get('/rating-folders/export', async (req, res) => {
+  const viewer = await viewerFrom(req, res, { required: true })
+  if (!viewer) return
+  const format = req.query.format === 'csv' ? 'csv' : 'json'
+  const result = getSocialGraph().exportRatings(viewer.id, format)
+  if (result.status !== 200) return send(res, result)
+  res.setHeader('Content-Disposition', `attachment; filename="${result.body.filename}"`)
+  res.type(format === 'csv' ? 'text/csv' : 'application/json')
+  return res.send(result.body.content)
+})
+
+router.get('/rating-folders', async (req, res) => {
+  const viewer = await viewerFrom(req, res)
+  if (!viewer) return
+  const userId = req.query.userId ? String(req.query.userId) : viewer.id
+  if (!userId) return res.status(401).json({ error: 'Sign in required' })
+  if (req.query.restaurant) return send(res, getSocialGraph().ratingFolder(viewer.id, userId, String(req.query.restaurant)))
+  return send(res, withPhotos(getSocialGraph().ratingFolders(viewer.id, userId)))
+})
+
+router.delete('/ratings/:id', async (req, res) => {
+  const viewer = await viewerFrom(req, res, { required: true })
+  if (!viewer) return
+  return send(res, getSocialGraph().deleteRating(viewer.id, req.params.id))
 })
 
 router.get('/ratings', async (req, res) => {

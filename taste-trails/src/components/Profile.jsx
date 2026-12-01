@@ -5,6 +5,7 @@ import StarRating from './StarRating'
 import Saved from './Saved'
 import EditRatingModal from './EditRatingModal'
 import EditBioModal from './EditBioModal'
+import RatingFolders from './RatingFolders'
 import { API_BASE_URL } from '../config/api'
 import {
   getActiveProfileId,
@@ -13,36 +14,6 @@ import {
   saveUserScopedValue,
   setPrivateProfileForUser
 } from '../utils/accountStorage'
-
-function MyDishes() {
-  const { profile } = useAuth()
-  const [ratings, setRatings] = useState([])
-  const [saves, setSaves] = useState([])
-  useEffect(() => {
-    const token = localStorage.getItem('access_token')
-    if (!token || !profile?.id) return
-    const headers = { Authorization: `Bearer ${token}` }
-    fetch(`${API_BASE_URL}/api/ratings?userId=${encodeURIComponent(profile.id)}`, { headers })
-      .then((res) => res.ok ? res.json() : { ratings: [] })
-      .then((data) => setRatings(Array.isArray(data.ratings) ? data.ratings : []))
-      .catch(() => setRatings([]))
-    fetch(`${API_BASE_URL}/api/saves`, { headers })
-      .then((res) => res.ok ? res.json() : { saves: [] })
-      .then((data) => setSaves(Array.isArray(data.saves) ? data.saves : []))
-      .catch(() => setSaves([]))
-  }, [profile?.id])
-  if (!ratings.length && !saves.length) return null
-  return (
-    <div className="mt-3 space-y-1 text-sm text-gray-700">
-      {ratings.slice(0, 5).map((rating) => (
-        <p key={rating.id}>{rating.dish_name} at {rating.restaurant_name} · {Number(rating.rating).toFixed(1)} / 10</p>
-      ))}
-      {saves.slice(0, 5).map((save) => (
-        <p key={save.id}>{save.status === 'visited' ? 'Visited' : 'Want to try'}: {save.name}{save.restaurant ? ` at ${save.restaurant}` : ''}</p>
-      ))}
-    </div>
-  )
-}
 
 /**
  * Profile Component - User's Own Profile with Privacy Toggle
@@ -55,7 +26,7 @@ function MyDishes() {
  * - Changes are saved to the backend and synchronized with the profile
  */
 
-export default function Profile({ userPosts = [], onEditPost, onDeletePost }) {
+export default function Profile({ userPosts = [], onEditPost, onDeletePost, onOpenDish }) {
   const { profile, user, refreshProfile } = useAuth()
   const profileId = profile?.id || getActiveProfileId()
   const [gallery, setGallery] = useState([])
@@ -251,8 +222,6 @@ export default function Profile({ userPosts = [], onEditPost, onDeletePost }) {
             </div>
             <div className="text-sm text-gray-500">{userEmail}</div>
             <p className="mt-2 text-gray-700">{bio}</p>
-            <MyDishes />
-            
             {/* Privacy Toggle - Instagram Style */}
             <div className="mt-3 flex items-center gap-3">
               <button
@@ -280,10 +249,12 @@ export default function Profile({ userPosts = [], onEditPost, onDeletePost }) {
         </div>
 
         <div className="mt-4 flex gap-6">
-          <div><div className="font-semibold">{gallery.length}</div><div className="text-sm text-gray-500">Rated Dishes</div></div>
           <div><div className="font-semibold">{badges.length}</div><div className="text-sm text-gray-500">Badges</div></div>
-          <div><div className="font-semibold">0</div><div className="text-sm text-gray-500">Following</div></div>
         </div>
+      </div>
+
+      <div className="mb-4">
+        <RatingFolders userId={profile?.id} own onOpenDish={onOpenDish} />
       </div>
 
       {/* Badges Section */}

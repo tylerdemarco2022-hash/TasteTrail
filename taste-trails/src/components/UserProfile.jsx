@@ -3,8 +3,9 @@ import React, { useCallback, useEffect, useState } from 'react'
 import { Lock } from 'lucide-react'
 import StarRating from './StarRating'
 import { useAuth } from '../context/AuthContext'
+import RatingFolders from './RatingFolders'
 
-const UserProfile = ({ user, onBack }) => {
+const UserProfile = ({ user, onBack, onOpenDish }) => {
   const { profile: currentUserProfile, token } = useAuth()
   const [profileData, setProfileData] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -53,7 +54,6 @@ const UserProfile = ({ user, onBack }) => {
   const canViewContent = Boolean(profileData?.canView)
   const counts = canViewContent ? profileData?.counts : null
   const posts = canViewContent ? (profileData?.posts || []) : []
-  const ratings = canViewContent ? (profileData?.ratings || []) : []
   const lists = canViewContent ? (profileData?.lists || []) : []
   const activity = canViewContent ? (profileData?.activity || []) : []
 
@@ -332,22 +332,7 @@ const UserProfile = ({ user, onBack }) => {
       )}
 
       {canViewContent && activeTab === 'ratings' && (
-        <div className="bg-white rounded-xl p-4 shadow-sm">
-          <h3 className="font-semibold text-lg mb-3">Rated Dishes</h3>
-          {ratings.length === 0 ? <div className="text-gray-500">No ratings to show yet.</div> : (
-            <div className="divide-y">
-              {ratings.map((rating) => (
-                <div key={rating.id} className="flex items-center gap-4 py-3">
-                  <div className="flex-1 min-w-0">
-                    <div className="font-semibold text-gray-900 truncate">{rating.dish_name || rating.dish || 'Dish'}</div>
-                    <div className="text-sm text-gray-600 truncate">{rating.restaurant_name || rating.restaurant || ''}</div>
-                  </div>
-                  {rating.rating ? <StarRating value={Number(rating.rating) > 5 ? rating.rating : rating.rating * 2} /> : null}
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+        <RatingFolders userId={user?.id} own={isOwnProfile} onOpenDish={onOpenDish} />
       )}
 
       {canViewContent && activeTab === 'lists' && (

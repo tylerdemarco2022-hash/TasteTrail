@@ -12,7 +12,7 @@ export default function RestaurantPage({ post, onBack }) {
   const [menu, setMenu] = useState(null)
   const [loading, setLoading] = useState(true)
   const [notice, setNotice] = useState('')
-  const [tab, setTab] = useState(post?.dish ? 'Menu' : 'Overview')
+  const [tab, setTab] = useState('Menu')
   const [query, setQuery] = useState(post?.dish || '')
   const [openSections, setOpenSections] = useState({})
   const [ratingDish, setRatingDish] = useState(null)
@@ -43,7 +43,7 @@ export default function RestaurantPage({ post, onBack }) {
           setMenu(data)
           setNotice(data.message || '')
           const first = {}
-          ;(data.sections || []).slice(0, 2).forEach((section) => { first[section.name] = true })
+          ;(data.sections || []).forEach((section) => { first[section.name] = true })
           setOpenSections(first)
         }
       } catch {
@@ -58,6 +58,13 @@ export default function RestaurantPage({ post, onBack }) {
     load()
     return () => { cancelled = true }
   }, [name, post?.website, post?.menuUrl, post?.lat, post?.lon])
+
+  useEffect(() => {
+    const dish = post?.dish
+    if (!dish || !menu) return
+    const node = document.querySelector(`[data-dish="${CSS.escape(dish)}"]`)
+    node?.scrollIntoView({ block: 'center' })
+  }, [menu, post?.dish])
 
   const sections = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -148,22 +155,32 @@ export default function RestaurantPage({ post, onBack }) {
               ))}
             </div>
           )}
-          <div className="flex gap-2 overflow-x-auto pb-1">
-            {sections.map((section) => (
-              <button key={section.name} type="button" onClick={() => setOpenSections((current) => ({ ...current, [section.name]: true }))} className="shrink-0 min-h-11 px-3 rounded-full bg-white border border-gray-300 text-sm font-semibold">
-                {section.name} ({section.items.length})
-              </button>
-            ))}
-          </div>
+          {sections.length > 0 && (
+            <div className="sticky top-11 z-10 -mx-4 flex gap-2 overflow-x-auto bg-[var(--paper)] px-4 py-2">
+              {sections.map((section) => (
+                <button
+                  key={section.name}
+                  type="button"
+                  onClick={() => {
+                    setOpenSections((current) => ({ ...current, [section.name]: true }))
+                    document.getElementById(`menu-section-${section.name}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                  }}
+                  className="shrink-0 min-h-11 rounded-full border border-[var(--line)] bg-[var(--surface)] px-3 text-sm font-semibold"
+                >
+                  {section.name}
+                </button>
+              ))}
+            </div>
+          )}
           {sections.map((section) => {
             const open = query ? true : openSections[section.name]
             return (
-              <div key={section.name} className="bg-white rounded-2xl border border-gray-200">
+              <div key={section.name} id={`menu-section-${section.name}`} className="scroll-mt-24 bg-white rounded-2xl border border-gray-200">
                 <button type="button" className="w-full min-h-11 px-4 text-left font-semibold" aria-expanded={!!open} onClick={() => setOpenSections((current) => ({ ...current, [section.name]: !current[section.name] }))}>
                   {section.name} · {section.items.length}
                 </button>
                 {open && section.items.map((item) => (
-                  <div key={item.name} className="px-4 py-3 border-t border-gray-100">
+                  <div key={item.name} data-dish={item.name} className="px-4 py-3 border-t border-gray-100">
                     <div className="flex justify-between gap-3">
                       <div>
                         <div className="font-medium text-gray-900">{item.name}</div>

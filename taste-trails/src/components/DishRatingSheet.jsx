@@ -49,6 +49,7 @@ export default function DishRatingSheet({ dish, restaurant, area, onClose, onSav
         return
       }
       onSaved?.(data)
+      window.dispatchEvent(new Event('ratingSaved'))
     } catch {
       setError('Could not save that rating')
     } finally {

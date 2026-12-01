@@ -200,7 +200,10 @@ function App() {
       }
     }
 
-    return <UserProfile user={selectedUser} onBack={() => window.history.back()} />
+    return <UserProfile user={selectedUser} onBack={() => window.history.back()} onOpenDish={(post) => {
+      setMenuPost({ ...post, restaurant: post.restaurant || post.name, dish: post.dish || '' })
+      window.location.hash = '/menu'
+    }} />
   }
 
   const AppShell = () => {
@@ -288,7 +291,7 @@ function App() {
               <Route path="/rate" element={<RateScreen />} />
               <Route path="/community" element={<CommunityFeed posts={communityPosts} onAddComment={handleAddComment} onRestaurantClick={openMenu} />} />
               <Route path="/groups" element={<Groups />} />
-              <Route path="/profile" element={<Profile userPosts={myPosts} onEditPost={handleEditPost} onDeletePost={handleDeletePost} />} />
+              <Route path="/profile" element={<Profile userPosts={myPosts} onEditPost={handleEditPost} onDeletePost={handleDeletePost} onOpenDish={openMenu} />} />
               <Route path="/profile/:userId" element={<UserProfileRoute />} />
               <Route path="/menu" element={<RestaurantPage post={menuPost} onBack={closeMenu} />} />
             </Routes>
