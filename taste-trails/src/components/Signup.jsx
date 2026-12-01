@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { UserPlus, User, Lock, Mail, AlertCircle, CheckCircle } from 'lucide-react'
 import PrivacyPolicy from './PrivacyPolicy'
+import TermsOfUse from './TermsOfUse'
 
 export default function Signup({ onSignup, onSwitchToLogin }) {
   const [name, setName] = useState('')
@@ -10,6 +11,8 @@ export default function Signup({ onSignup, onSwitchToLogin }) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [showPrivacy, setShowPrivacy] = useState(false)
+  const [showTerms, setShowTerms] = useState(false)
+  const [acceptedTerms, setAcceptedTerms] = useState(false)
 
   async function handleSubmit(e) {
     e.preventDefault()
@@ -25,14 +28,17 @@ export default function Signup({ onSignup, onSwitchToLogin }) {
       setError('Password must be at least 6 characters')
       return
     }
+    if (!acceptedTerms) {
+      setError('Accept the terms to create an account.')
+      return
+    }
 
     setLoading(true)
     try {
-      const result = await onSignup(email, password, name)
+      const result = await onSignup(email, password, name, true)
       
       if (result?.success) {
         // Account created successfully - redirect to login
-        alert('Account created successfully! Please log in with your credentials.')
         onSwitchToLogin()
       } else {
         setError(result?.error || 'Signup failed')
@@ -49,11 +55,7 @@ export default function Signup({ onSignup, onSwitchToLogin }) {
       <div className="w-full max-w-md">
         {/* Logo/Brand */}
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-20 h-20 bg-gradient-to-br from-orange-500 to-red-500 rounded-full mb-4 shadow-lg">
-            <span className="text-3xl">🍽️</span>
-          </div>
-          <h1 className="text-4xl font-bold text-gray-800 mb-2">TasteTrails</h1>
-          <p className="text-gray-600">Join the food community</p>
+          <h1 className="font-display text-4xl text-[var(--ink)]">Create account</h1>
         </div>
 
         {/* Signup Card */}
@@ -65,17 +67,6 @@ export default function Signup({ onSignup, onSwitchToLogin }) {
               <AlertCircle className="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" />
               <div className="flex-1">
                 <p className="text-sm text-red-600">{error}</p>
-                {error.includes('database not configured') && (
-                  <div className="mt-2 text-xs text-gray-600 bg-white p-2 rounded border border-gray-200">
-                    <p className="font-semibold mb-1">Setup Required:</p>
-                    <ol className="list-decimal list-inside space-y-1">
-                      <li>Create a Supabase account at supabase.com</li>
-                      <li>Update .env with your Supabase URL and key</li>
-                      <li>Run SQL scripts in backend/sql/ folder</li>
-                      <li>Restart the backend server</li>
-                    </ol>
-                  </div>
-                )}
               </div>
             </div>
           )}
@@ -167,6 +158,10 @@ export default function Signup({ onSignup, onSwitchToLogin }) {
             </div>
 
             {/* Sign Up Button */}
+            <label className="flex items-start gap-2 text-sm text-gray-600">
+              <input type="checkbox" checked={acceptedTerms} onChange={(event) => setAcceptedTerms(event.target.checked)} className="mt-1" />
+              <span>I agree to the <button type="button" className="underline" onClick={() => setShowTerms(true)}>Terms</button>. No objectionable photos or comments. You can report or block people, and delete your own posts.</span>
+            </label>
             <button
               type="submit"
               disabled={loading}
@@ -207,6 +202,7 @@ export default function Signup({ onSignup, onSwitchToLogin }) {
         <div className="mt-4 text-center text-sm text-gray-500">
           <button type="button" onClick={() => setShowPrivacy(true)} className="underline">Privacy Policy</button>
         </div>
+        {showTerms && <TermsOfUse onClose={() => setShowTerms(false)} />}
       </div>
       {showPrivacy && <PrivacyPolicy onClose={() => setShowPrivacy(false)} />}
     </div>

@@ -5,6 +5,8 @@ import StarRating from './StarRating'
 import Saved from './Saved'
 import EditRatingModal from './EditRatingModal'
 import EditBioModal from './EditBioModal'
+import RatingFolders from './RatingFolders'
+import PostGrid from './PostGrid'
 import { API_BASE_URL } from '../config/api'
 import {
   getActiveProfileId,
@@ -13,36 +15,6 @@ import {
   saveUserScopedValue,
   setPrivateProfileForUser
 } from '../utils/accountStorage'
-
-function MyDishes() {
-  const { profile } = useAuth()
-  const [ratings, setRatings] = useState([])
-  const [saves, setSaves] = useState([])
-  useEffect(() => {
-    const token = localStorage.getItem('access_token')
-    if (!token || !profile?.id) return
-    const headers = { Authorization: `Bearer ${token}` }
-    fetch(`${API_BASE_URL}/api/ratings?userId=${encodeURIComponent(profile.id)}`, { headers })
-      .then((res) => res.ok ? res.json() : { ratings: [] })
-      .then((data) => setRatings(Array.isArray(data.ratings) ? data.ratings : []))
-      .catch(() => setRatings([]))
-    fetch(`${API_BASE_URL}/api/saves`, { headers })
-      .then((res) => res.ok ? res.json() : { saves: [] })
-      .then((data) => setSaves(Array.isArray(data.saves) ? data.saves : []))
-      .catch(() => setSaves([]))
-  }, [profile?.id])
-  if (!ratings.length && !saves.length) return null
-  return (
-    <div className="mt-3 space-y-1 text-sm text-gray-700">
-      {ratings.slice(0, 5).map((rating) => (
-        <p key={rating.id}>{rating.dish_name} at {rating.restaurant_name} · {Number(rating.rating).toFixed(1)} / 10</p>
-      ))}
-      {saves.slice(0, 5).map((save) => (
-        <p key={save.id}>{save.status === 'visited' ? 'Visited' : 'Want to try'}: {save.name}{save.restaurant ? ` at ${save.restaurant}` : ''}</p>
-      ))}
-    </div>
-  )
-}
 
 /**
  * Profile Component - User's Own Profile with Privacy Toggle
@@ -55,12 +27,12 @@ function MyDishes() {
  * - Changes are saved to the backend and synchronized with the profile
  */
 
-export default function Profile({ userPosts = [], onEditPost, onDeletePost }) {
+export default function Profile({ userPosts = [], onEditPost, onDeletePost, onOpenDish }) {
   const { profile, user, refreshProfile } = useAuth()
   const profileId = profile?.id || getActiveProfileId()
   const [gallery, setGallery] = useState([])
   const [badges, setBadges] = useState([])
-  const [activeTab, setActiveTab] = useState('my-content') // 'my-content' or 'saved'
+  const [activeTab, setActiveTab] = useState('posts')
   const [menuOpen, setMenuOpen] = useState(null)
   const [editingItem, setEditingItem] = useState(null)
   const [editingBio, setEditingBio] = useState(false)
@@ -251,8 +223,6 @@ export default function Profile({ userPosts = [], onEditPost, onDeletePost }) {
             </div>
             <div className="text-sm text-gray-500">{userEmail}</div>
             <p className="mt-2 text-gray-700">{bio}</p>
-            <MyDishes />
-            
             {/* Privacy Toggle - Instagram Style */}
             <div className="mt-3 flex items-center gap-3">
               <button
@@ -280,10 +250,16 @@ export default function Profile({ userPosts = [], onEditPost, onDeletePost }) {
         </div>
 
         <div className="mt-4 flex gap-6">
-          <div><div className="font-semibold">{gallery.length}</div><div className="text-sm text-gray-500">Rated Dishes</div></div>
           <div><div className="font-semibold">{badges.length}</div><div className="text-sm text-gray-500">Badges</div></div>
-          <div><div className="font-semibold">0</div><div className="text-sm text-gray-500">Following</div></div>
         </div>
+      </div>
+
+      <div className="mb-4 space-y-3">
+        <div className="flex gap-2">
+          <button type="button" className={`btn ${activeTab === 'posts' ? 'btn-primary' : 'btn-quiet'}`} onClick={() => setActiveTab('posts')}>Posts</button>
+          <button type="button" className={`btn ${activeTab === 'folders' ? 'btn-primary' : 'btn-quiet'}`} onClick={() => setActiveTab('folders')}>Folders</button>
+        </div>
+        {activeTab === 'folders' ? <RatingFolders userId={profile?.id} own onOpenDish={onOpenDish} /> : <PostGrid userId={profile?.id} />}
       </div>
 
       {/* Badges Section */}
@@ -425,7 +401,7 @@ export default function Profile({ userPosts = [], onEditPost, onDeletePost }) {
           )}
           {(!userPosts || userPosts.length === 0) && (!gallery || gallery.length === 0) && (
             <div className="bg-white border rounded-lg p-4 text-center text-gray-500">
-              Dish scores you save from a menu are listed under your name. Photos you add on this device show up here.
+              No posts yet.
             </div>
           )}
         </div>

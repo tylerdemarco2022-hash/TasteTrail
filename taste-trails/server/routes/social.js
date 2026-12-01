@@ -1,6 +1,7 @@
 import express from 'express'
 import { resolveAuth } from './auth.js'
 import { getSocialGraph } from '../../src/services/socialGraph.js'
+import { getIngestionPipeline } from '../../src/services/ingestionPipeline.js'
 
 const router = express.Router()
 
@@ -50,7 +51,7 @@ router.get('/users/:id/profile', async (req, res) => {
 router.get('/users/:id/posts', async (req, res) => {
   const viewer = await viewerFrom(req, res)
   if (!viewer) return
-  return send(res, getSocialGraph().contentFor(viewer.id, req.params.id, 'posts'))
+  return send(res, getSocialGraph().postsFor(viewer.id, req.params.id))
 })
 
 router.get('/users/:id/ratings', async (req, res) => {
@@ -140,7 +141,49 @@ router.post('/follow-requests/:id/decline', (req, res) => decide(req, res, 'decl
 router.get('/feed', async (req, res) => {
   const viewer = await viewerFrom(req, res, { required: true })
   if (!viewer) return
-  return send(res, getSocialGraph().feed(viewer.id))
+  return send(res, getSocialGraph().feed(viewer.id, { cursor: req.query.cursor || null, limit: Number(req.query.limit) || 12 }))
+})
+
+router.get('/activity', async (req, res) => {
+  const viewer = await viewerFrom(req, res, { required: true })
+  if (!viewer) return
+  return send(res, getSocialGraph().listNotifications(viewer.id))
+})
+
+router.post('/posts/:id/like', async (req, res) => {
+  const viewer = await viewerFrom(req, res, { required: true })
+  if (!viewer) return
+  return send(res, getSocialGraph().likePost(viewer.id, req.params.id))
+})
+
+router.get('/posts/:id/comments', async (req, res) => {
+  const viewer = await viewerFrom(req, res)
+  if (!viewer) return
+  return send(res, getSocialGraph().listComments(viewer.id, req.params.id))
+})
+
+router.post('/posts/:id/comments', async (req, res) => {
+  const viewer = await viewerFrom(req, res, { required: true })
+  if (!viewer) return
+  return send(res, getSocialGraph().addComment(viewer.id, req.params.id, req.body?.text))
+})
+
+router.delete('/posts/:id', async (req, res) => {
+  const viewer = await viewerFrom(req, res, { required: true })
+  if (!viewer) return
+  return send(res, getSocialGraph().deletePost(viewer.id, req.params.id))
+})
+
+router.post('/posts/:id/report', async (req, res) => {
+  const viewer = await viewerFrom(req, res, { required: true })
+  if (!viewer) return
+  return send(res, getSocialGraph().reportPost(viewer.id, req.params.id, req.body?.reason))
+})
+
+router.post('/posts/:id/save', async (req, res) => {
+  const viewer = await viewerFrom(req, res, { required: true })
+  if (!viewer) return
+  return send(res, getSocialGraph().savePlace(viewer.id, { kind: 'post', name: req.params.id, restaurant: '' }))
 })
 
 router.post('/posts', async (req, res) => {
@@ -197,6 +240,49 @@ router.delete('/saves/:id', async (req, res) => {
   const viewer = await viewerFrom(req, res, { required: true })
   if (!viewer) return
   return send(res, getSocialGraph().removeSave(viewer.id, req.params.id))
+})
+
+function withPhotos(result) {
+  if (result.status !== 200 || !Array.isArray(result.body?.folders)) return result
+  let catalog = null
+  try { catalog = getIngestionPipeline().catalog } catch { catalog = null }
+  return {
+    ...result,
+    body: {
+      ...result.body,
+      folders: result.body.folders.map((folder) => {
+        const row = catalog?.restaurantByName?.(folder.restaurant)
+        const photo = row?.photo_url ? { url: row.photo_url, source: row.photo_source || null, attribution: row.photo_attribution || null } : null
+        return { ...folder, photo }
+      })
+    }
+  }
+}
+
+router.get('/rating-folders/export', async (req, res) => {
+  const viewer = await viewerFrom(req, res, { required: true })
+  if (!viewer) return
+  const format = req.query.format === 'csv' ? 'csv' : 'json'
+  const result = getSocialGraph().exportRatings(viewer.id, format)
+  if (result.status !== 200) return send(res, result)
+  res.setHeader('Content-Disposition', `attachment; filename="${result.body.filename}"`)
+  res.type(format === 'csv' ? 'text/csv' : 'application/json')
+  return res.send(result.body.content)
+})
+
+router.get('/rating-folders', async (req, res) => {
+  const viewer = await viewerFrom(req, res)
+  if (!viewer) return
+  const userId = req.query.userId ? String(req.query.userId) : viewer.id
+  if (!userId) return res.status(401).json({ error: 'Sign in required' })
+  if (req.query.restaurant) return send(res, getSocialGraph().ratingFolder(viewer.id, userId, String(req.query.restaurant)))
+  return send(res, withPhotos(getSocialGraph().ratingFolders(viewer.id, userId)))
+})
+
+router.delete('/ratings/:id', async (req, res) => {
+  const viewer = await viewerFrom(req, res, { required: true })
+  if (!viewer) return
+  return send(res, getSocialGraph().deleteRating(viewer.id, req.params.id))
 })
 
 router.get('/ratings', async (req, res) => {

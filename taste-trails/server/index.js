@@ -7,6 +7,7 @@ import cors from 'cors';
 import menuRoutes from '../backend/server/routes/menu.js';
 import nearbyRoutes from '../backend/server/routes/nearby.js';
 import socialRoutes from './routes/social.js';
+import mediaRoutes from './routes/media.js';
 import authRoutes from './routes/auth.js';
 import userPrefsRoutes from './routes/userPrefs.js';
 import { resolveMenuSource } from './menu_source_resolver.js';
@@ -21,6 +22,7 @@ import {
 import path from 'path';
 import dotenv from 'dotenv';
 import { handleLiveFindMenuItems, handleLiveSearchDishes, handleRestaurantMenu } from '../src/services/liveMenu.js';
+import { getIngestionPipeline } from '../src/services/ingestionPipeline.js';
 import { getSocialGraph } from '../src/services/socialGraph.js';
 import { resolveAuth } from './routes/auth.js';
 
@@ -91,7 +93,7 @@ app.use(cors({
   credentials: true
 }));
 app.use(express.json({ limit: '2mb' }));
-app.use(express.urlencoded({ extended: true }));
+app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 app.use((req, res, next) => {
   console.log("INCOMING REQUEST:", req.method, req.path);
   next();
@@ -100,6 +102,7 @@ app.use((req, res, next) => {
 app.use('/api', menuRoutes);
 app.use('/api', nearbyRoutes);
 app.use('/api', socialRoutes);
+app.use('/api', mediaRoutes);
 console.log("REGISTERING /auth ROUTES");
 app.use("/auth", authRoutes);
 app.use("/api", userPrefsRoutes);
@@ -1259,4 +1262,5 @@ console.log(`Server is attempting to start on port: ${PORT}`);
 app.listen(PORT, () => {
   console.log(`Backend running on http://localhost:${PORT}`);
   console.log(`TasteTrails backend server running on http://${HOST}:${PORT} (all interfaces)`);
+  getIngestionPipeline().start()
 });
