@@ -12,7 +12,7 @@ test('uploaded photos are resized jpegs without a location tag', async () => {
   const source = await sharp({
     create: { width: 2000, height: 2000, channels: 3, background: { r: 200, g: 80, b: 40 } }
   }).jpeg().withMetadata({ exif: { IFD0: { Copyright: 'keep-out' } } }).toBuffer()
-  const saved = await store.saveDataUrl(`data:image/jpeg;base64,${source.toString('base64')}`)
+  const saved = await store.saveBuffer(source, 'image/jpeg')
   assert.match(saved.url, /^\/api\/media\/[a-f0-9]+\.jpg$/)
   const file = store.read(saved.url.split('/').pop())
   const meta = await sharp(file).metadata()

@@ -32,16 +32,13 @@ async function cropFile(file, ratio) {
   const ctx = canvas.getContext('2d')
   ctx.drawImage(bitmap, (width - cropWidth) / 2, (height - cropHeight) / 2, cropWidth, cropHeight, 0, 0, canvas.width, canvas.height)
   const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.9))
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve(reader.result)
-    reader.onerror = () => reject(new Error('Could not read that photo'))
-    reader.readAsDataURL(blob)
-  })
+  if (!blob) throw new Error('Could not read that photo')
+  return blob
 }
 
 export function Composer({ onClose, onPosted }) {
   const [preview, setPreview] = useState('')
+  const [photoBlob, setPhotoBlob] = useState(null)
   const [ratio, setRatio] = useState(1)
   const [file, setFile] = useState(null)
   const [caption, setCaption] = useState('')
@@ -54,14 +51,20 @@ export function Composer({ onClose, onPosted }) {
   async function choose(next) {
     setFile(next)
     if (!next) return
-    setPreview(await cropFile(next, ratio))
+    const blob = await cropFile(next, ratio)
+    setPhotoBlob(blob)
+    setPreview(URL.createObjectURL(blob))
   }
 
   async function useCamera() {
     const camera = window.Capacitor?.Plugins?.Camera
     if (window.Capacitor?.isNativePlatform?.() && camera?.getPhoto) {
       const photo = await camera.getPhoto({ resultType: 'dataUrl', source: 'PROMPT', quality: 80 })
-      if (photo?.dataUrl) setPreview(photo.dataUrl)
+      if (photo?.dataUrl) {
+        const blob = await (await fetch(photo.dataUrl)).blob()
+        setPhotoBlob(blob)
+        setPreview(URL.createObjectURL(blob))
+      }
       return
     }
     document.getElementById('post-photo').click()
@@ -71,17 +74,23 @@ export function Composer({ onClose, onPosted }) {
     setBusy(true)
     setError('')
     try {
-      const image = file ? await cropFile(file, ratio) : preview
-      if (!image) throw new Error('Choose a photo')
-      const uploaded = await fetch(`${API_BASE_URL}/api/media`, { method: 'POST', headers: headers(), body: JSON.stringify({ image }) })
-      const media = await uploaded.json()
+      const blob = file ? await cropFile(file, ratio) : photoBlob
+      if (!blob) throw new Error('Choose a photo')
+      const form = new FormData()
+      form.append('image', blob, 'photo.jpg')
+      const uploaded = await fetch(`${API_BASE_URL}/api/media`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${localStorage.getItem('access_token') || ''}` },
+        body: form
+      })
+      const media = await uploaded.json().catch(() => ({}))
       if (!uploaded.ok) throw new Error(media.error || 'Upload failed')
       const score = rating === '' ? null : Number(rating)
       const res = await fetch(`${API_BASE_URL}/api/posts`, { method: 'POST', headers: headers(), body: JSON.stringify({ caption, restaurant, dish, rating: score, photo: media.url, thumb: media.thumbUrl }) })
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Could not post')
       if (score && restaurant && dish) {
-        await fetch(`${API_BASE_URL}/api/dish-reviews`, { method: 'POST', headers: headers(), body: JSON.stringify({ dish, restaurant, rating: score, photo: image }) })
+        await fetch(`${API_BASE_URL}/api/dish-reviews`, { method: 'POST', headers: headers(), body: JSON.stringify({ dish, restaurant, rating: score, photo: media.url }) })
         window.dispatchEvent(new Event('ratingSaved'))
       }
       onPosted?.()

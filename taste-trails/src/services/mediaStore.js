@@ -6,21 +6,31 @@ import sharp from 'sharp'
 
 const defaultDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../data/uploads')
 
+export const MAX_PHOTO_BYTES = 10 * 1024 * 1024
+const IMAGE_TYPES = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp'])
+
+export function photoTypeError(mime) {
+  if (IMAGE_TYPES.has(String(mime || '').toLowerCase())) return null
+  const error = new Error('Use a JPEG, PNG, or WebP photo')
+  error.status = 400
+  return error
+}
+
 export function createMediaStore({ dir = process.env.UPLOAD_DIR || defaultDir, publicPath = '/api/media' } = {}) {
   mkdirSync(dir, { recursive: true })
 
   return {
-    async saveDataUrl(dataUrl) {
-      const match = String(dataUrl || '').match(/^data:image\/(?:jpeg|jpg|png|webp);base64,([a-z0-9+/=\s]+)$/i)
-      if (!match) {
-        const error = new Error('Use a JPEG, PNG, or WebP photo')
+    async saveBuffer(buffer, mime) {
+      const typeError = photoTypeError(mime)
+      if (typeError) throw typeError
+      if (!buffer?.length) {
+        const error = new Error('Choose a photo')
         error.status = 400
         throw error
       }
-      const buffer = Buffer.from(match[1].replace(/\s/g, ''), 'base64')
-      if (!buffer.length || buffer.length > 8_000_000) {
-        const error = new Error('Photo is too large')
-        error.status = 400
+      if (buffer.length > MAX_PHOTO_BYTES) {
+        const error = new Error('Photo is too large. The limit is 10 MB.')
+        error.status = 413
         throw error
       }
       const id = randomBytes(12).toString('hex')
