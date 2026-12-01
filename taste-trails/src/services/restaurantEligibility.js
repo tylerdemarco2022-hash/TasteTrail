@@ -7,7 +7,8 @@ const CHAINS = [
   'taco cabana', 'del taco', 'carls jr', 'jack in the box', 'white castle', 'in n out',
   'papa johns', 'hungry howies', 'cicis', 'blaze pizza', 'mod pizza', 'sweetgreen',
   'cava', 'panera', 'cookout', 'checkers', 'rallys', 'long john silvers', 'auntie annes',
-  'krispy kreme', 'jamba', 'el pollo loco', 'churchs chicken', 'boston market'
+  'krispy kreme', 'jamba', 'el pollo loco', 'churchs chicken', 'boston market',
+  'waffle house', 'ihop', 'dennys', 'mcalisters', 'showmars'
 ]
 
 function fold(value) {
@@ -26,6 +27,7 @@ function matchesChain(value) {
 export function isQuickService(place = {}) {
   const amenity = String(place.amenity || '').toLowerCase()
   if (amenity === 'fast_food') return true
+  if (/\bfast food\b/i.test(place.name || '')) return true
   const cuisine = String(place.cuisine || '').toLowerCase()
   if (/(^|[;,\s])buffet($|[;,\s])/.test(cuisine) || /\bbuffet\b/i.test(place.name || '')) return true
   const primary = String(place.primaryType || '').toLowerCase()

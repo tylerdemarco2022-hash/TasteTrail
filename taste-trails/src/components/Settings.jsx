@@ -265,15 +265,15 @@ export default function Settings({ onClose }) {
           </button>
         </div>
 
-        <div className="flex flex-1 overflow-hidden">
+        <div className="flex flex-1 flex-col overflow-hidden sm:flex-row">
 
           {/* Sidebar */}
-          <div className="w-48 bg-gray-50 border-r border-gray-200 p-4 space-y-1 overflow-y-auto flex-shrink-0">
+          <div className="flex gap-1 overflow-x-auto border-b border-gray-200 bg-gray-50 p-2 sm:w-48 sm:flex-col sm:space-y-1 sm:overflow-y-auto sm:border-b-0 sm:border-r sm:p-4">
             {TABS.map(({ key, label, Icon }) => (
               <button
                 key={key}
                 onClick={() => setActiveTab(key)}
-                className={`w-full text-left py-2 px-3 rounded-lg font-medium transition flex items-center gap-2 text-sm ${
+                className={`shrink-0 text-left py-2 px-3 rounded-lg font-medium transition flex items-center gap-2 text-sm sm:w-full ${
                   activeTab === key
                     ? 'bg-orange-500 text-white'
                     : 'text-gray-700 hover:bg-gray-100'

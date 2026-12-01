@@ -21,6 +21,7 @@ import {
 import path from 'path';
 import dotenv from 'dotenv';
 import { handleLiveFindMenuItems, handleLiveSearchDishes, handleRestaurantMenu } from '../src/services/liveMenu.js';
+import { getIngestionPipeline } from '../src/services/ingestionPipeline.js';
 import { getSocialGraph } from '../src/services/socialGraph.js';
 import { resolveAuth } from './routes/auth.js';
 
@@ -1259,4 +1260,5 @@ console.log(`Server is attempting to start on port: ${PORT}`);
 app.listen(PORT, () => {
   console.log(`Backend running on http://localhost:${PORT}`);
   console.log(`TasteTrails backend server running on http://${HOST}:${PORT} (all interfaces)`);
+  getIngestionPipeline().start()
 });

@@ -163,6 +163,17 @@ Dish search reads real menu items from restaurant websites and menu PDFs. Result
 | `MENU_CACHE_TTL_HOURS` | No | How long a fetched menu is reused. |
 | `MENU_CACHE_DIR` | No | Cache directory. Defaults to `data/menu-cache` and is not committed. |
 
+Discovery follows the phone's location, or a city someone types. Any new area is looked up on demand. OpenStreetMap is the broad source; Google Places is merged in when the key above is set. Menus are read from the restaurant's own site, including public menu hosts such as Toast, Square, BentoBox, Popmenu, and SinglePlatform. The crawl respects robots.txt, waits between requests to the same site, and stores restaurants and dishes in `data/catalog.sqlite` (gitignored, shaped so it can move to Postgres later). Places with no published menu stay hidden.
+
+Seed a city before a trip, or let the first visitor there fill it in:
+
+```bash
+npm run seed -- --city "Charlotte, NC" --radius 10
+npm run refresh-menus
+```
+
+The API process also keeps a queue running and refreshes areas people have opened, once a day around 08:00 UTC. That only happens while the server is up, so a host or a daily `npm run refresh-menus` cron is what keeps the catalog current.
+
 `YELP_API_KEY` does not return dish lists. It is not used for live menus.
 
 ## 📝 Notes

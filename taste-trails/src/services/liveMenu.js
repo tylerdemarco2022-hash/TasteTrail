@@ -9,6 +9,7 @@ import { choosePhoto, imageFromHtml, validatedImage, wikimediaPhoto } from './re
 import { getNodeMenuCatalog } from './menuCatalogNode.js'
 import { menuLinksFromHtml, parseMenuHtml, parseMenuText } from './menuDocumentParser.js'
 import { foldRestaurantName, knownRestaurantRecords } from './restaurantSources.js'
+import { getIngestionPipeline } from './ingestionPipeline.js'
 
 const require = createRequire(import.meta.url)
 const defaultCacheDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../data/menu-cache')
@@ -716,9 +717,16 @@ export function createLiveMenuService(options = {}) {
     return refreshPromise
   }
 
-  function searchMenus(body = {}, { schedule = true } = {}) {
+  function searchMenus(body = {}, { schedule = true, extraCatalog = [] } = {}) {
     const liveItems = catalogFromRecords(readCachedRecords().filter((record) => Number(record.expiresAt) > now()))
     const catalog = mergeCatalog(liveItems, savedCatalog)
+    const seen = new Set(catalog.map((item) => `${foldRestaurantName(item.restaurant)}|${foldRestaurantName(item.name)}`))
+    for (const item of extraCatalog) {
+      const key = `${foldRestaurantName(item.restaurant)}|${foldRestaurantName(item.name)}`
+      if (seen.has(key)) continue
+      seen.add(key)
+      catalog.push(item)
+    }
     const lat = body.lat == null || body.lat === '' ? null : Number(body.lat)
     const lng = body.lng == null || body.lng === '' ? null : Number(body.lng)
     const hasCoords = Number.isFinite(lat) && Number.isFinite(lng)
@@ -810,8 +818,12 @@ export function getLiveMenuService() {
   return singleton
 }
 
+function ingestedItems() {
+  try { return getIngestionPipeline().searchItems() } catch { return [] }
+}
+
 export async function handleLiveFindMenuItems(body) {
-  return getLiveMenuService().searchMenus(body || {})
+  return getLiveMenuService().searchMenus(body || {}, { extraCatalog: ingestedItems() })
 }
 
 export async function handleLiveSearchDishes(query) {
@@ -819,7 +831,7 @@ export async function handleLiveSearchDishes(query) {
   if (!q && !query.dietary && query.maxPrice == null && query.maxDistanceMiles == null) {
     return { status: 400, body: { error: 'Missing search query' } }
   }
-  const result = getLiveMenuService().searchMenus({ ...query, q }, { schedule: false })
+  const result = getLiveMenuService().searchMenus({ ...query, q }, { schedule: false, extraCatalog: ingestedItems() })
   return {
     status: result.status,
     body: {
@@ -844,12 +856,21 @@ export async function handleLiveSearchDishes(query) {
 }
 
 export async function handleNearbyRestaurants(query) {
-  return getLiveMenuService().listNearby(query || {})
+  try {
+    return await getIngestionPipeline().nearby(query || {})
+  } catch (error) {
+    console.error('catalog nearby failed:', error instanceof Error ? error.message : String(error))
+    return getLiveMenuService().listNearby(query || {})
+  }
 }
 
 export async function handleRestaurantMenu(query) {
   const name = String(query.name || query.restaurant || '').trim()
   if (!name) return { status: 400, body: { error: 'name is required' } }
+  try {
+    const stored = getIngestionPipeline().menuFor(name)
+    if (stored?.items?.length) return { status: 200, body: stored }
+  } catch { /* the live fetch still answers */ }
   const websites = [query.website, query.menuUrl].filter((url) => typeof url === 'string' && /^https?:\/\//i.test(url))
   const menu = await getLiveMenuService().getRestaurantMenu(name, {
     address: query.address || null,

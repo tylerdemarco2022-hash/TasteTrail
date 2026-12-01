@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { API_BASE_URL } from '../config/api'
 import RestaurantCard, { PlacePhoto } from './RestaurantCard'
 import { pickFeatured } from '../services/featuredRestaurant'
@@ -17,6 +17,8 @@ export default function Home({ onOpen }) {
   const [scores, setScores] = useState([])
   const [restaurantScores, setRestaurantScores] = useState([])
   const [cuisine, setCuisine] = useState('')
+  const [finding, setFinding] = useState(false)
+  const paramsRef = useRef(null)
 
   useEffect(() => {
     const token = localStorage.getItem('access_token')
@@ -29,13 +31,17 @@ export default function Home({ onOpen }) {
       .catch(() => setScores([]))
   }, [])
 
-  async function load(params) {
-    setLoading(true)
-    setError('')
+  async function load(params, quiet = false) {
+    paramsRef.current = params
+    if (!quiet) {
+      setLoading(true)
+      setError('')
+    }
     try {
       const res = await fetch(`${API_BASE_URL}/api/nearby-restaurants?${params}`)
       const data = await res.json()
       if (!res.ok) throw new Error(data.error || 'Nearby restaurants are unavailable right now.')
+      setFinding(Boolean(data.findingMore))
       setPlaces((data.restaurants || []).map((place) => {
         const url = place.photo?.url || null
         return {
@@ -48,9 +54,22 @@ export default function Home({ onOpen }) {
       setPlaces([])
       setError(err.message || 'Nearby restaurants are unavailable right now.')
     } finally {
-      setLoading(false)
+      if (!quiet) setLoading(false)
     }
   }
+
+  useEffect(() => {
+    if (!finding) return undefined
+    const started = Date.now()
+    const id = setInterval(() => {
+      if (Date.now() - started > 180000) {
+        setFinding(false)
+        return
+      }
+      if (paramsRef.current) load(paramsRef.current, true)
+    }, 4000)
+    return () => clearInterval(id)
+  }, [finding])
 
   useEffect(() => {
     if (!navigator.geolocation) return
@@ -115,6 +134,7 @@ export default function Home({ onOpen }) {
         ))}
       </div>
       {error && <p className="text-sm text-red-700">{error}</p>}
+      {finding && <p className="text-sm text-[var(--mute)]">Finding more nearby</p>}
       {cuisines.length > 0 && (
         <div className="flex gap-2 overflow-x-auto">
           <button type="button" onClick={() => setCuisine('')} className={`btn shrink-0 ${cuisine ? 'btn-quiet' : 'btn-primary'}`}>All</button>
@@ -134,7 +154,7 @@ export default function Home({ onOpen }) {
         </div>
       )}
       {loading && <div className="space-y-6"><div className="skeleton h-64" /><div className="skeleton h-64" /></div>}
-      {!loading && visible.length === 0 && !error && <p className="text-sm text-[var(--mute)]">No restaurants.</p>}
+      {!loading && visible.length === 0 && !error && !finding && <p className="text-sm text-[var(--mute)]">No restaurants.</p>}
       <div className="space-y-6">
         {visible.map((place) => <RestaurantCard key={place.id || place.name} place={place} onOpen={openPlace} />)}
       </div>
