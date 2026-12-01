@@ -406,6 +406,9 @@ router.post("/signup", async (req, res) => {
     if (!credentials.ok) {
       return sendError(res, 400, credentials.message);
     }
+    if (!req.body?.termsAccepted) {
+      return sendError(res, 400, "Accept the terms to create an account.");
+    }
 
     const displayName =
       typeof name === "string" && name.trim()

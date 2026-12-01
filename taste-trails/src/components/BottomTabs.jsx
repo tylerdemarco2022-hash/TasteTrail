@@ -1,9 +1,10 @@
-import { Compass, Search, Plus, UserRound } from 'lucide-react'
+import { Compass, Home, Plus, Search, UserRound } from 'lucide-react'
 
 const TABS = [
+  { id: 'feed', label: 'Feed', icon: Home },
   { id: 'discover', label: 'Discover', icon: Compass },
+  { id: 'post', label: 'Post', icon: Plus },
   { id: 'search', label: 'Search', icon: Search },
-  { id: 'rate', label: 'Rate', icon: Plus },
   { id: 'profile', label: 'Profile', icon: UserRound }
 ]
 

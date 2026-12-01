@@ -150,12 +150,12 @@ export function AuthProvider({ children }) {
     }
   }
 
-  async function signup(email, password, name) {
+  async function signup(email, password, name, termsAccepted = false) {
     try {
       const response = await fetch(`${API_BASE_URL}/auth/signup`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password, name })
+        body: JSON.stringify({ email, password, name, termsAccepted })
       })
 
       const text = await response.text()

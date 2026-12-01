@@ -4,6 +4,7 @@ import { Lock } from 'lucide-react'
 import StarRating from './StarRating'
 import { useAuth } from '../context/AuthContext'
 import RatingFolders from './RatingFolders'
+import PostGrid from './PostGrid'
 
 const UserProfile = ({ user, onBack, onOpenDish }) => {
   const { profile: currentUserProfile, token } = useAuth()
@@ -291,44 +292,22 @@ const UserProfile = ({ user, onBack, onOpenDish }) => {
 
       {canViewContent && (
         <div className="bg-white rounded-xl shadow-sm mb-4 p-1 flex gap-1">
-          {['posts', 'ratings', 'lists'].map((tab) => (
+          {[['posts', 'Posts'], ['ratings', 'Folders']].map(([tab, label]) => (
             <button
               key={tab}
               onClick={() => setActiveTab(tab)}
-              className={`flex-1 py-2 px-4 rounded-lg font-semibold transition-colors text-sm capitalize ${
+              className={`flex-1 py-2 px-4 rounded-lg font-semibold transition-colors text-sm ${
                 activeTab === tab ? 'bg-amber-500 text-white' : 'text-gray-600 hover:bg-gray-100'
               }`}
             >
-              {tab}
+              {label}
             </button>
           ))}
         </div>
       )}
 
       {canViewContent && activeTab === 'posts' && (
-        <div className="bg-white rounded-xl p-4 shadow-sm space-y-4">
-          <h3 className="font-semibold text-lg">Posts</h3>
-          {posts.length === 0 ? <div className="text-gray-500">No posts yet.</div> : posts.map((post) => (
-            <div key={post.id} className="rounded-xl border border-gray-100 p-4 space-y-2">
-              <div className="flex items-center justify-between">
-                <div className="font-semibold text-gray-900">{post.dish || 'Post'}</div>
-                {post.rating ? <StarRating value={post.rating} /> : null}
-              </div>
-              {post.restaurant && <div className="text-sm text-gray-600">{post.restaurant}</div>}
-              {post.caption && <div className="text-sm text-gray-700">{post.caption}</div>}
-            </div>
-          ))}
-          {activity.length > 0 && (
-            <div>
-              <h3 className="font-semibold text-lg mb-2">Activity</h3>
-              <div className="space-y-1 text-sm text-gray-600">
-                {activity.map((item) => (
-                  <div key={item.id}>{item.text || item.type}</div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
+        <div className="mb-4"><PostGrid userId={user?.id} /></div>
       )}
 
       {canViewContent && activeTab === 'ratings' && (

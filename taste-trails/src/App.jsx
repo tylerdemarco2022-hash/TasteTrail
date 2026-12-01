@@ -3,6 +3,8 @@ import { useAuth } from './context/AuthContext'
 import Header from './components/Header'
 import BottomTabs from './components/BottomTabs'
 import Home from './components/Home'
+import PhotoFeed, { Composer } from './components/PhotoFeed'
+import ActivityList from './components/ActivityList'
 import CommunityFeed from './components/CommunityFeed'
 import Groups from './components/Groups'
 import Profile from './components/Profile'
@@ -222,23 +224,24 @@ function App() {
       })
     }, [location.pathname, menuPost])
 
+    const [composing, setComposing] = useState(false)
     const tabFromPath = (path) => {
+      if (path.startsWith('/discover')) return 'discover'
       if (path.startsWith('/search')) return 'search'
-      if (path.startsWith('/rate')) return 'rate'
       if (path.startsWith('/profile')) return 'profile'
-      if (path.startsWith('/community') || path.startsWith('/groups')) return 'discover'
-      return 'discover'
+      if (path.startsWith('/rate') || path.startsWith('/community') || path.startsWith('/groups')) return 'feed'
+      return 'feed'
     }
 
     const pathFromTab = (tab) => {
       switch (tab) {
+        case 'discover':
+          return '/discover'
         case 'search':
           return '/search'
-        case 'rate':
-          return '/rate'
         case 'profile':
           return '/profile'
-        case 'discover':
+        case 'feed':
         default:
           return '/'
       }
@@ -267,7 +270,7 @@ function App() {
 
     const closeMenu = () => {
       setMenuPost(null)
-      navigate('/')
+      navigate('/discover')
     }
 
     const detail = location.pathname.startsWith('/menu')
@@ -286,7 +289,8 @@ function App() {
 
           <main className="flex-1">
             <Routes>
-              <Route path="/" element={<Home onOpen={openMenu} />} />
+              <Route path="/" element={<PhotoFeed onOpenRestaurant={openMenu} onOpenProfile={handleOpenProfile} />} />
+              <Route path="/discover" element={<Home onOpen={openMenu} />} />
               <Route path="/search" element={<div className="screen"><UserSearch onFollowChange={() => {}} onOpenProfile={handleOpenProfile} onOpenMenu={openMenu} /></div>} />
               <Route path="/rate" element={<RateScreen />} />
               <Route path="/community" element={<CommunityFeed posts={communityPosts} onAddComment={handleAddComment} onRestaurantClick={openMenu} />} />
@@ -301,6 +305,10 @@ function App() {
             <BottomTabs
               active={activeTab}
               onTabClick={(tab) => {
+                if (tab === 'post') {
+                  setComposing(true)
+                  return
+                }
                 setActiveTab(tab)
                 setMenuPost(null)
                 navigate(pathFromTab(tab))
@@ -319,10 +327,12 @@ function App() {
                     Close
                   </button>
                 </div>
-                <Notifications />
+                <ActivityList />
               </div>
             </div>
           )}
+
+          {composing && <Composer onClose={() => setComposing(false)} onPosted={() => { setComposing(false); navigate('/') }} />}
 
           {showSettings && (
             <div className="fixed inset-0 z-50 bg-black/30 backdrop-blur-sm">

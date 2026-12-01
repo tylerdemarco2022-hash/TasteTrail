@@ -51,7 +51,7 @@ router.get('/users/:id/profile', async (req, res) => {
 router.get('/users/:id/posts', async (req, res) => {
   const viewer = await viewerFrom(req, res)
   if (!viewer) return
-  return send(res, getSocialGraph().contentFor(viewer.id, req.params.id, 'posts'))
+  return send(res, getSocialGraph().postsFor(viewer.id, req.params.id))
 })
 
 router.get('/users/:id/ratings', async (req, res) => {
@@ -141,7 +141,49 @@ router.post('/follow-requests/:id/decline', (req, res) => decide(req, res, 'decl
 router.get('/feed', async (req, res) => {
   const viewer = await viewerFrom(req, res, { required: true })
   if (!viewer) return
-  return send(res, getSocialGraph().feed(viewer.id))
+  return send(res, getSocialGraph().feed(viewer.id, { cursor: req.query.cursor || null, limit: Number(req.query.limit) || 12 }))
+})
+
+router.get('/activity', async (req, res) => {
+  const viewer = await viewerFrom(req, res, { required: true })
+  if (!viewer) return
+  return send(res, getSocialGraph().listNotifications(viewer.id))
+})
+
+router.post('/posts/:id/like', async (req, res) => {
+  const viewer = await viewerFrom(req, res, { required: true })
+  if (!viewer) return
+  return send(res, getSocialGraph().likePost(viewer.id, req.params.id))
+})
+
+router.get('/posts/:id/comments', async (req, res) => {
+  const viewer = await viewerFrom(req, res)
+  if (!viewer) return
+  return send(res, getSocialGraph().listComments(viewer.id, req.params.id))
+})
+
+router.post('/posts/:id/comments', async (req, res) => {
+  const viewer = await viewerFrom(req, res, { required: true })
+  if (!viewer) return
+  return send(res, getSocialGraph().addComment(viewer.id, req.params.id, req.body?.text))
+})
+
+router.delete('/posts/:id', async (req, res) => {
+  const viewer = await viewerFrom(req, res, { required: true })
+  if (!viewer) return
+  return send(res, getSocialGraph().deletePost(viewer.id, req.params.id))
+})
+
+router.post('/posts/:id/report', async (req, res) => {
+  const viewer = await viewerFrom(req, res, { required: true })
+  if (!viewer) return
+  return send(res, getSocialGraph().reportPost(viewer.id, req.params.id, req.body?.reason))
+})
+
+router.post('/posts/:id/save', async (req, res) => {
+  const viewer = await viewerFrom(req, res, { required: true })
+  if (!viewer) return
+  return send(res, getSocialGraph().savePlace(viewer.id, { kind: 'post', name: req.params.id, restaurant: '' }))
 })
 
 router.post('/posts', async (req, res) => {

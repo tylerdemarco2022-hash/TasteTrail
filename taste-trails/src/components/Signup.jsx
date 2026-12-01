@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { UserPlus, User, Lock, Mail, AlertCircle, CheckCircle } from 'lucide-react'
 import PrivacyPolicy from './PrivacyPolicy'
+import TermsOfUse from './TermsOfUse'
 
 export default function Signup({ onSignup, onSwitchToLogin }) {
   const [name, setName] = useState('')
@@ -10,6 +11,8 @@ export default function Signup({ onSignup, onSwitchToLogin }) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [showPrivacy, setShowPrivacy] = useState(false)
+  const [showTerms, setShowTerms] = useState(false)
+  const [acceptedTerms, setAcceptedTerms] = useState(false)
 
   async function handleSubmit(e) {
     e.preventDefault()
@@ -25,10 +28,14 @@ export default function Signup({ onSignup, onSwitchToLogin }) {
       setError('Password must be at least 6 characters')
       return
     }
+    if (!acceptedTerms) {
+      setError('Accept the terms to create an account.')
+      return
+    }
 
     setLoading(true)
     try {
-      const result = await onSignup(email, password, name)
+      const result = await onSignup(email, password, name, true)
       
       if (result?.success) {
         // Account created successfully - redirect to login
@@ -151,6 +158,10 @@ export default function Signup({ onSignup, onSwitchToLogin }) {
             </div>
 
             {/* Sign Up Button */}
+            <label className="flex items-start gap-2 text-sm text-gray-600">
+              <input type="checkbox" checked={acceptedTerms} onChange={(event) => setAcceptedTerms(event.target.checked)} className="mt-1" />
+              <span>I agree to the <button type="button" className="underline" onClick={() => setShowTerms(true)}>Terms</button>. No objectionable photos or comments. You can report or block people, and delete your own posts.</span>
+            </label>
             <button
               type="submit"
               disabled={loading}
@@ -191,6 +202,7 @@ export default function Signup({ onSignup, onSwitchToLogin }) {
         <div className="mt-4 text-center text-sm text-gray-500">
           <button type="button" onClick={() => setShowPrivacy(true)} className="underline">Privacy Policy</button>
         </div>
+        {showTerms && <TermsOfUse onClose={() => setShowTerms(false)} />}
       </div>
       {showPrivacy && <PrivacyPolicy onClose={() => setShowPrivacy(false)} />}
     </div>

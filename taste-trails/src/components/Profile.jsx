@@ -6,6 +6,7 @@ import Saved from './Saved'
 import EditRatingModal from './EditRatingModal'
 import EditBioModal from './EditBioModal'
 import RatingFolders from './RatingFolders'
+import PostGrid from './PostGrid'
 import { API_BASE_URL } from '../config/api'
 import {
   getActiveProfileId,
@@ -31,7 +32,7 @@ export default function Profile({ userPosts = [], onEditPost, onDeletePost, onOp
   const profileId = profile?.id || getActiveProfileId()
   const [gallery, setGallery] = useState([])
   const [badges, setBadges] = useState([])
-  const [activeTab, setActiveTab] = useState('my-content') // 'my-content' or 'saved'
+  const [activeTab, setActiveTab] = useState('posts')
   const [menuOpen, setMenuOpen] = useState(null)
   const [editingItem, setEditingItem] = useState(null)
   const [editingBio, setEditingBio] = useState(false)
@@ -253,8 +254,12 @@ export default function Profile({ userPosts = [], onEditPost, onDeletePost, onOp
         </div>
       </div>
 
-      <div className="mb-4">
-        <RatingFolders userId={profile?.id} own onOpenDish={onOpenDish} />
+      <div className="mb-4 space-y-3">
+        <div className="flex gap-2">
+          <button type="button" className={`btn ${activeTab === 'posts' ? 'btn-primary' : 'btn-quiet'}`} onClick={() => setActiveTab('posts')}>Posts</button>
+          <button type="button" className={`btn ${activeTab === 'folders' ? 'btn-primary' : 'btn-quiet'}`} onClick={() => setActiveTab('folders')}>Folders</button>
+        </div>
+        {activeTab === 'folders' ? <RatingFolders userId={profile?.id} own onOpenDish={onOpenDish} /> : <PostGrid userId={profile?.id} />}
       </div>
 
       {/* Badges Section */}

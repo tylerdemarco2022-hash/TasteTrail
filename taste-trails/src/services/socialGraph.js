@@ -1,6 +1,7 @@
 import crypto from 'crypto'
 import { readJSON, writeJSON } from '../../backend/utils/localDB.js'
 import { scoreGroups } from './foodScore.js'
+import { objectionableText } from './contentFilter.js'
 
 export function emptyGraph() {
   return {
@@ -12,7 +13,10 @@ export function emptyGraph() {
     ratings: [],
     lists: [],
     activity: [],
-    saves: []
+    saves: [],
+    likes: [],
+    comments: [],
+    notifications: []
   }
 }
 
@@ -52,7 +56,10 @@ function normalizeGraph(raw) {
     ratings: Array.isArray(raw.ratings) ? raw.ratings : [],
     lists: Array.isArray(raw.lists) ? raw.lists : [],
     activity: Array.isArray(raw.activity) ? raw.activity : [],
-    saves: Array.isArray(raw.saves) ? raw.saves : []
+    saves: Array.isArray(raw.saves) ? raw.saves : [],
+    likes: Array.isArray(raw.likes) ? raw.likes : [],
+    comments: Array.isArray(raw.comments) ? raw.comments : [],
+    notifications: Array.isArray(raw.notifications) ? raw.notifications : []
   }
 }
 
@@ -242,10 +249,12 @@ export function createSocialGraph({
       }
       const request = { id: id(), fromId: viewerId, toId: targetId, status: 'pending', createdAt: now() }
       g.requests.push(request)
+      notify(g, { userId: targetId, type: 'follow_request', actorId: viewerId, text: 'requested to follow' })
       save(g)
       return { status: 200, body: { status: 'pending', message: 'Follow request sent', requestId: request.id } }
     }
     g.follows.push({ followerId: viewerId, followeeId: targetId, createdAt: now() })
+    notify(g, { userId: targetId, type: 'follow', actorId: viewerId, text: 'followed you' })
     save(g)
     return { status: 200, body: { status: 'following', message: 'Following' } }
   }
@@ -368,32 +377,192 @@ export function createSocialGraph({
     })
   }
 
-  function feed(viewerId) {
+  function presentPost(post, viewerId) {
+    const author = userById(post.userId)
+    const likes = graph().likes.filter((row) => row.postId === post.id)
+    const comments = graph().comments.filter((row) => row.postId === post.id)
+    return {
+      id: post.id,
+      userId: post.userId,
+      dish: post.dish,
+      restaurant: post.restaurant,
+      caption: post.caption,
+      rating: post.rating,
+      photo: post.photo,
+      thumb: post.thumb || post.photo,
+      demo: Boolean(post.demo),
+      createdAt: post.createdAt,
+      author: author ? { id: author.id, name: author.name || 'User', username: usernameFor(author) } : null,
+      likeCount: likes.length,
+      liked: likes.some((row) => row.userId === viewerId),
+      commentCount: comments.length,
+      saved: graph().saves.some((row) => row.userId === viewerId && row.kind === 'post' && row.name === post.id)
+    }
+  }
+
+  function feed(viewerId, { cursor = null, limit = 12 } = {}) {
     if (!viewerId) return { status: 401, body: { error: 'Sign in required' } }
-    const followed = new Set(
-      graph().follows.filter((row) => row.followerId === viewerId).map((row) => row.followeeId)
-    )
-    const posts = visiblePosts(viewerId).filter((post) => post.userId === viewerId || followed.has(post.userId))
+    const followed = new Set(graph().follows.filter((row) => row.followerId === viewerId).map((row) => row.followeeId))
+    const visible = visiblePosts(viewerId).filter((post) => post.photo || post.caption)
+    const mine = visible.filter((post) => post.userId === viewerId || followed.has(post.userId))
+    const fallback = followed.size === 0
+    const sorted = [...(fallback ? visible : mine)].sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
+    const start = cursor ? Math.max(sorted.findIndex((post) => post.createdAt === cursor) + 1, 0) : 0
+    const page = sorted.slice(start, start + limit)
+    const suggestions = fallback
+      ? users().filter((user) => user.id !== viewerId && !user.is_private && !blockedEither(viewerId, user.id)).slice(0, 6).map((user) => publicCard(user, viewerId))
+      : []
+    return {
+      status: 200,
+      body: {
+        posts: page.map((post) => presentPost(post, viewerId)),
+        nextCursor: page.length === limit ? page[page.length - 1].createdAt : null,
+        suggestions,
+        fallback
+      }
+    }
+  }
+
+  function postsFor(viewerId, userId) {
+    const viewed = profile(viewerId, userId)
+    if (viewed.status !== 200) return viewed
+    if (!viewed.body.canView) return { status: 403, body: { error: 'This account is private', posts: [] } }
+    const posts = graph().posts
+      .filter((post) => post.userId === userId)
+      .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
+      .map((post) => presentPost(post, viewerId))
     return { status: 200, body: { posts } }
+  }
+
+  function likePost(viewerId, postId) {
+    if (!viewerId) return { status: 401, body: { error: 'Sign in required' } }
+    const g = graph()
+    const post = g.posts.find((row) => row.id === postId)
+    if (!post) return { status: 404, body: { error: 'Post not found' } }
+    const author = userById(post.userId)
+    if (!author || !canView(viewerId, author)) return { status: 403, body: { error: 'This account is private' } }
+    const existing = g.likes.find((row) => row.userId === viewerId && row.postId === postId)
+    if (existing) g.likes = g.likes.filter((row) => row !== existing)
+    else {
+      g.likes.push({ id: id(), userId: viewerId, postId, createdAt: now() })
+      notify(g, { userId: post.userId, type: 'like', actorId: viewerId, postId, text: 'liked your photo' })
+    }
+    save(g)
+    return { status: 200, body: { post: presentPost(post, viewerId) } }
+  }
+
+  function addComment(viewerId, postId, text) {
+    if (!viewerId) return { status: 401, body: { error: 'Sign in required' } }
+    const body = String(text || '').trim().slice(0, 300)
+    if (!body) return { status: 400, body: { error: 'Write a comment' } }
+    if (objectionableText(body)) return { status: 400, body: { error: 'That comment is not allowed' } }
+    const g = graph()
+    const post = g.posts.find((row) => row.id === postId)
+    if (!post) return { status: 404, body: { error: 'Post not found' } }
+    const author = userById(post.userId)
+    if (!author || !canView(viewerId, author)) return { status: 403, body: { error: 'This account is private' } }
+    const comment = { id: id(), userId: viewerId, postId, text: body, createdAt: now() }
+    g.comments.push(comment)
+    notify(g, { userId: post.userId, type: 'comment', actorId: viewerId, postId, text: body })
+    save(g)
+    const person = userById(viewerId)
+    return { status: 201, body: { comment: { ...comment, user: { id: viewerId, name: person?.name || 'User', username: usernameFor(person) } } } }
+  }
+
+  function listComments(viewerId, postId) {
+    const post = graph().posts.find((row) => row.id === postId)
+    if (!post) return { status: 404, body: { error: 'Post not found' } }
+    const author = userById(post.userId)
+    if (!author || !canView(viewerId, author)) return { status: 403, body: { error: 'This account is private' } }
+    const comments = graph().comments.filter((row) => row.postId === postId).map((row) => {
+      const person = userById(row.userId)
+      return { ...row, user: { id: row.userId, name: person?.name || 'User', username: person ? usernameFor(person) : 'user' } }
+    })
+    return { status: 200, body: { comments } }
+  }
+
+  function deletePost(viewerId, postId) {
+    if (!viewerId) return { status: 401, body: { error: 'Sign in required' } }
+    const g = graph()
+    const post = g.posts.find((row) => row.id === postId)
+    if (!post) return { status: 404, body: { error: 'Post not found' } }
+    if (post.userId !== viewerId) return { status: 403, body: { error: 'You can delete only your own post' } }
+    g.posts = g.posts.filter((row) => row.id !== postId)
+    g.likes = g.likes.filter((row) => row.postId !== postId)
+    g.comments = g.comments.filter((row) => row.postId !== postId)
+    save(g)
+    return { status: 200, body: { ok: true } }
+  }
+
+  function reportPost(viewerId, postId, reason) {
+    if (!viewerId) return { status: 401, body: { error: 'Sign in required' } }
+    const post = graph().posts.find((row) => row.id === postId)
+    if (!post) return { status: 404, body: { error: 'Post not found' } }
+    const text = String(reason || '').trim().slice(0, 500)
+    if (!text) return { status: 400, body: { error: 'A reason is required' } }
+    const g = graph()
+    g.reports.push({ id: id(), reporterId: viewerId, targetId: post.userId, postId, reason: text, createdAt: now() })
+    save(g)
+    return { status: 200, body: { ok: true, message: 'Report received' } }
+  }
+
+  function listNotifications(viewerId) {
+    if (!viewerId) return { status: 401, body: { error: 'Sign in required' } }
+    const items = graph().notifications
+      .filter((row) => row.userId === viewerId)
+      .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
+      .slice(0, 40)
+      .map((row) => {
+        const actor = userById(row.actorId)
+        return { ...row, actor: actor ? { id: actor.id, name: actor.name || 'User', username: usernameFor(actor) } : null }
+      })
+    return { status: 200, body: { notifications: items } }
+  }
+
+  function notify(g, { userId, type, actorId, postId, text }) {
+    if (!userId || userId === actorId) return
+    g.notifications.push({
+      id: id(),
+      userId,
+      type,
+      actorId,
+      postId: postId || null,
+      text: String(text || '').slice(0, 140),
+      createdAt: now(),
+      read: false
+    })
+  }
+
+  function allowedPhoto(value) {
+    const photo = String(value || '')
+    if (!photo) return null
+    if (photo.startsWith('/api/media/')) return photo.slice(0, 200)
+    if (/^https:\/\//i.test(photo)) return photo.slice(0, 500)
+    if (photo.startsWith('data:image/')) return photo.slice(0, 500000)
+    return null
   }
 
   function addPost(userId, payload = {}) {
     if (!userId) return { status: 401, body: { error: 'Sign in required' } }
+    const caption = String(payload.caption || payload.content || '').trim().slice(0, 500)
+    if (objectionableText(caption)) return { status: 400, body: { error: 'That caption is not allowed' } }
     const g = graph()
     const post = {
       id: id(),
       userId,
-      dish: String(payload.dish || payload.dish_name || '').slice(0, 120),
-      restaurant: String(payload.restaurant || payload.restaurant_name || '').slice(0, 120),
-      caption: String(payload.caption || payload.content || '').slice(0, 500),
-      rating: payload.rating ?? null,
-      photo: typeof payload.photo === 'string' && payload.photo.startsWith('data:image/') ? payload.photo.slice(0, 500000) : null,
+      dish: String(payload.dish || payload.dish_name || '').trim().slice(0, 120),
+      restaurant: String(payload.restaurant || payload.restaurant_name || '').trim().slice(0, 120),
+      caption,
+      rating: cleanRating(payload.rating),
+      photo: allowedPhoto(payload.photo),
+      thumb: allowedPhoto(payload.thumb) || allowedPhoto(payload.photo),
+      demo: Boolean(payload.demo),
       createdAt: now()
     }
     g.posts.push(post)
     g.activity.push({ id: id(), userId, type: 'post', text: post.caption || post.dish || 'Post', refId: post.id, createdAt: post.createdAt })
     save(g)
-    return { status: 201, body: { post } }
+    return { status: 201, body: { post: presentPost(post, userId) } }
   }
 
   function cleanRating(value) {
@@ -539,7 +708,7 @@ export function createSocialGraph({
 
   function savePlace(userId, payload = {}) {
     if (!userId) return { status: 401, body: { error: 'Sign in required' } }
-    const kind = payload.kind === 'restaurant' ? 'restaurant' : 'dish'
+    const kind = payload.kind === 'restaurant' ? 'restaurant' : payload.kind === 'post' ? 'post' : 'dish'
     const name = String(payload.name || payload.dish || '').trim().slice(0, 120)
     const restaurant = String(payload.restaurant || '').trim().slice(0, 120)
     if (!name || (kind === 'dish' && !restaurant)) return { status: 400, body: { error: 'Choose something from the menu to save' } }
@@ -722,6 +891,9 @@ export function createSocialGraph({
     g.lists = g.lists.filter((row) => row.userId !== userId)
     g.activity = g.activity.filter((row) => row.userId !== userId)
     g.saves = g.saves.filter((row) => row.userId !== userId)
+    g.likes = g.likes.filter((row) => row.userId !== userId)
+    g.comments = g.comments.filter((row) => row.userId !== userId)
+    g.notifications = g.notifications.filter((row) => row.userId !== userId && row.actorId !== userId)
     save(g)
     return { status: 200, body: { ok: true } }
   }
@@ -738,6 +910,9 @@ export function createSocialGraph({
     g.lists = g.lists.filter((row) => row.userId !== userId)
     g.activity = g.activity.filter((row) => row.userId !== userId)
     g.saves = g.saves.filter((row) => row.userId !== userId)
+    g.likes = g.likes.filter((row) => row.userId !== userId)
+    g.comments = g.comments.filter((row) => row.userId !== userId)
+    g.notifications = g.notifications.filter((row) => row.userId !== userId && row.actorId !== userId)
     save(g)
   }
 
@@ -768,6 +943,13 @@ export function createSocialGraph({
     ratingFolder,
     deleteRating,
     exportRatings,
+    postsFor,
+    likePost,
+    addComment,
+    listComments,
+    deletePost,
+    reportPost,
+    listNotifications,
     purge,
     clearOwn,
     canView
