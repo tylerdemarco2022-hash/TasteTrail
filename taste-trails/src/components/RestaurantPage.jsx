@@ -151,7 +151,7 @@ export default function RestaurantPage({ post, onBack }) {
           {(menu?.worthOrdering || []).length > 0 && !query && (
             <div className="space-y-2">
               {menu.worthOrdering.map((item) => (
-                <p key={item.name} className="flex justify-between text-sm"><span>{item.name}</span><span>{Number(item.community.score).toFixed(1)}</span></p>
+                <p key={item.name} className="flex justify-between text-sm"><span>{item.name}</span><span title="Weighted score. People who use the whole scale count more.">{Number(item.community.score).toFixed(1)} · {item.community.count}</span></p>
               ))}
             </div>
           )}
@@ -195,7 +195,7 @@ export default function RestaurantPage({ post, onBack }) {
                       </div>
                       <div className="text-right shrink-0">
                         <div className="text-sm font-semibold">{formatPublishedPrice(item.price) || ''}</div>
-                        <div className="text-xs text-[var(--mute)]">{item.community?.score != null ? Number(item.community.score).toFixed(1) : ''}</div>
+                        <div className="text-xs text-[var(--mute)]" title={item.community?.score != null ? 'Weighted score. People who use the whole scale count more.' : undefined}>{item.community?.score != null ? `${Number(item.community.score).toFixed(1)} · ${item.community.count}` : ''}</div>
                       </div>
                     </div>
                     <div className="mt-2 flex gap-2">

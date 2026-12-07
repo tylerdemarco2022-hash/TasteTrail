@@ -117,7 +117,7 @@ export default function Home({ onOpen }) {
           <div className="space-y-1 px-4 py-4">
             <h2 className="text-2xl font-semibold">{featured.name}</h2>
             <p className="text-sm text-[var(--mute)]">{[featured.cuisine, featured.distanceMiles != null ? `${Number(featured.distanceMiles).toFixed(1)} mi` : featured.neighborhood].filter(Boolean).join(' · ')}</p>
-            {featured.foodScore != null && <p className="text-sm">{Number(featured.foodScore).toFixed(1)}</p>}
+            {featured.foodScore != null && <p className="text-sm" title="Weighted score. People who use the whole scale count more.">{Number(featured.foodScore).toFixed(1)}{featured.foodScoreCount ? ` · ${featured.foodScoreCount}` : ''}</p>}
           </div>
         </button>
       )}

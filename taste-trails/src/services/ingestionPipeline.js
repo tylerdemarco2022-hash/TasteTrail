@@ -315,6 +315,7 @@ export function createIngestionPipeline(options = {}) {
       if (hour !== 8 || catalog.meta('last_nightly') === day) return
       catalog.meta('last_nightly', day)
       refreshVisited()
+      import('./socialGraph.js').then((mod) => mod.getSocialGraph().recomputeRaterStats()).catch(() => {})
     }, 15 * 60 * 1000)
   }
 

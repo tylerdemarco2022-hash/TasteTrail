@@ -17,7 +17,7 @@ export function pickFeatured(places = [], scores = []) {
     const score = byName.get(fold(place.name))
     if (!score) continue
     if (!best || Number(score.score) > best.foodScore) {
-      best = { ...place, foodScore: Number(score.score) }
+      best = { ...place, foodScore: Number(score.score), foodScoreCount: score.count || null }
     }
   }
   if (best) return best

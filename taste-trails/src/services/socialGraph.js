@@ -1,6 +1,6 @@
 import crypto from 'crypto'
 import { readJSON, writeJSON } from '../../backend/utils/localDB.js'
-import { scoreGroups } from './foodScore.js'
+import { buildRaterProfiles, scoreWeightedGroups } from './foodScore.js'
 import { objectionableText } from './contentFilter.js'
 
 export function emptyGraph() {
@@ -16,7 +16,8 @@ export function emptyGraph() {
     saves: [],
     likes: [],
     comments: [],
-    notifications: []
+    notifications: [],
+    raterStats: {}
   }
 }
 
@@ -59,7 +60,8 @@ function normalizeGraph(raw) {
     saves: Array.isArray(raw.saves) ? raw.saves : [],
     likes: Array.isArray(raw.likes) ? raw.likes : [],
     comments: Array.isArray(raw.comments) ? raw.comments : [],
-    notifications: Array.isArray(raw.notifications) ? raw.notifications : []
+    notifications: Array.isArray(raw.notifications) ? raw.notifications : [],
+    raterStats: raw.raterStats && typeof raw.raterStats === 'object' ? raw.raterStats : {}
   }
 }
 
@@ -601,6 +603,7 @@ export function createSocialGraph({
       existing.restaurant_name = restaurant
       existing.dish_name = dish
       save(g)
+      recomputeRaterStats(userId)
       return { status: 200, body: { rating: existing, updated: true } }
     }
     const rating = {
@@ -618,6 +621,7 @@ export function createSocialGraph({
     g.ratings.push(rating)
     g.activity.push({ id: id(), userId, type: 'rating', text: rating.dish_name, refId: rating.id, createdAt: rating.rated_at })
     save(g)
+    recomputeRaterStats(userId)
     return { status: 201, body: { rating } }
   }
 
@@ -645,27 +649,58 @@ export function createSocialGraph({
     })
   }
 
+  function ignoredRater(userId) {
+    const g = graph()
+    const reports = g.reports.filter((row) => row.targetId === userId).length
+    const blocks = g.blocks.filter((row) => row.blockedId === userId).length
+    return reports >= 2 || blocks >= 2
+  }
+
+  function ratingRecords(list, keyFor) {
+    return list
+      .filter((rating) => !ignoredRater(rating.userId))
+      .map((rating) => ({
+        userId: rating.userId,
+        key: keyFor(rating),
+        restaurant: rating.restaurant_name,
+        dish: rating.dish_name,
+        area: rating.area,
+        rating: rating.rating
+      }))
+      .filter((row) => row.key)
+  }
+
   function foodScores(viewerId) {
     const visible = visibleRatings(viewerId)
-    const dishes = scoreGroups(visible.map((rating) => ({
-      key: foodKey(rating.restaurant_name, rating.dish_name),
-      restaurant: rating.restaurant_name,
-      dish: rating.dish_name,
-      area: rating.area,
-      rating: rating.rating
-    })))
-    const restaurants = scoreGroups(visible.map((rating) => ({
-      key: String(rating.restaurant_name || '').toLowerCase(),
-      restaurant: rating.restaurant_name,
-      area: rating.area,
-      rating: rating.rating
-    })))
-    const areas = scoreGroups(visible.filter((rating) => rating.area).map((rating) => ({
-      key: rating.area,
-      area: rating.area,
-      rating: rating.rating
-    })))
-    return { status: 200, body: { dishes, restaurants, areas } }
+    return {
+      status: 200,
+      body: {
+        dishes: scoreWeightedGroups(ratingRecords(visible, (rating) => foodKey(rating.restaurant_name, rating.dish_name))),
+        restaurants: scoreWeightedGroups(ratingRecords(visible, (rating) => String(rating.restaurant_name || '').toLowerCase().trim())),
+        areas: scoreWeightedGroups(ratingRecords(visible.filter((rating) => rating.area), (rating) => rating.area))
+      }
+    }
+  }
+
+  function recomputeRaterStats(onlyUserId) {
+    const g = graph()
+    const records = g.ratings
+      .filter((rating) => !ignoredRater(rating.userId))
+      .map((rating) => ({
+        userId: rating.userId,
+        key: foodKey(rating.restaurant_name, rating.dish_name),
+        rating: rating.rating
+      }))
+    const profiles = buildRaterProfiles(onlyUserId ? records : records)
+    const next = onlyUserId ? { ...g.raterStats } : {}
+    const ids = onlyUserId ? [onlyUserId] : [...profiles.keys()]
+    for (const userId of ids) {
+      const profile = profiles.get(userId)
+      next[userId] = profile || { count: 0, mean: null, stdev: null, agreement: null, weight: 0.7 }
+    }
+    g.raterStats = next
+    save(g)
+    return next
   }
 
   function decorateMenu(menu, viewerId) {
@@ -840,6 +875,7 @@ export function createSocialGraph({
     if (!rating) return { status: 404, body: { error: 'Rating not found' } }
     g.ratings = g.ratings.filter((row) => row.id !== ratingId)
     save(g)
+    recomputeRaterStats(userId)
     return { status: 200, body: { ok: true } }
   }
 
@@ -933,6 +969,7 @@ export function createSocialGraph({
     addRating,
     rateDish,
     foodScores,
+    recomputeRaterStats,
     decorateMenu,
     addList,
     listSaves,
