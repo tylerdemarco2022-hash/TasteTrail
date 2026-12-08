@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { API_BASE_URL } from '../config/api'
 import RestaurantCard, { PlacePhoto } from './RestaurantCard'
 import { pickFeatured } from '../services/featuredRestaurant'
+import { discoverSearch } from '../services/discoverQuery'
 
 const MARKETS = [
   { label: 'Charlotte', q: 'Charlotte, NC' },
@@ -12,8 +13,9 @@ const MARKETS = [
 export default function Home({ onOpen }) {
   const [query, setQuery] = useState('')
   const [places, setPlaces] = useState([])
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [placeLabel, setPlaceLabel] = useState('')
   const [scores, setScores] = useState([])
   const [restaurantScores, setRestaurantScores] = useState([])
   const [cuisine, setCuisine] = useState('')
@@ -72,12 +74,28 @@ export default function Home({ onOpen }) {
   }, [finding])
 
   useEffect(() => {
-    if (!navigator.geolocation) return
-    navigator.geolocation.getCurrentPosition(
-      (pos) => load(new URLSearchParams({ lat: String(pos.coords.latitude), lon: String(pos.coords.longitude), radius: '3' })),
-      () => {},
-      { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 }
-    )
+    let settled = false
+    const open = (coords) => {
+      if (settled) return
+      settled = true
+      const search = discoverSearch(coords)
+      setPlaceLabel(search.label)
+      load(new URLSearchParams(search.params))
+    }
+    const timer = setTimeout(() => open(null), 9000)
+    if (!navigator.geolocation) {
+      open(null)
+    } else {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => open({ latitude: pos.coords.latitude, longitude: pos.coords.longitude }),
+        () => open(null),
+        { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 }
+      )
+    }
+    return () => {
+      settled = true
+      clearTimeout(timer)
+    }
   }, [])
 
   const cuisines = [...new Set(places.map((place) => place.cuisine).filter(Boolean))]
@@ -121,18 +139,19 @@ export default function Home({ onOpen }) {
           </div>
         </button>
       )}
-      <form className="flex gap-2" onSubmit={(event) => { event.preventDefault(); if (query.trim()) load(new URLSearchParams({ q: query, radius: '3' })) }}>
+      <form className="flex gap-2" onSubmit={(event) => { event.preventDefault(); if (query.trim()) { setPlaceLabel(''); load(new URLSearchParams({ q: query, radius: '3' })) } }}>
         <label className="sr-only" htmlFor="city-search">City or ZIP</label>
         <input id="city-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="City or ZIP" className="field" />
         <button type="submit" className="btn btn-primary" aria-label="Search">Go</button>
       </form>
       <div className="flex gap-2 overflow-x-auto">
         {MARKETS.map((market) => (
-          <button key={market.q} type="button" onClick={() => { setQuery(''); load(new URLSearchParams({ q: market.q, radius: '3' })) }} className="btn btn-quiet shrink-0">
+          <button key={market.q} type="button" onClick={() => { setQuery(''); setPlaceLabel(''); load(new URLSearchParams({ q: market.q, radius: '3' })) }} className="btn btn-quiet shrink-0">
             {market.label}
           </button>
         ))}
       </div>
+      {placeLabel && <p className="text-sm text-[var(--mute)]">Showing {placeLabel}</p>}
       {error && <p className="text-sm text-red-700">{error}</p>}
       {finding && <p className="text-sm text-[var(--mute)]">Finding more nearby</p>}
       {cuisines.length > 0 && (
