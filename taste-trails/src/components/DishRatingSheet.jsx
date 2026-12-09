@@ -65,7 +65,7 @@ export default function DishRatingSheet({ dish, restaurant, area, onClose, onSav
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-3">
-      <div className="surface w-full max-w-md p-5 shadow-card" role="dialog" aria-label={`Rate ${dish}`}>
+      <div className="surface w-full max-w-md p-6" role="dialog" aria-label={`Rate ${dish}`}>
         <p className="text-sm text-[var(--mute)]">{restaurant}</p>
         <h3 className="font-display text-2xl">{dish}</h3>
         <p className="mt-4 text-center font-display text-7xl leading-none text-[var(--brand)]" aria-hidden="true">{Number(score).toFixed(1)}</p>

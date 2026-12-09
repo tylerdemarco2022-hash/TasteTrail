@@ -302,20 +302,19 @@ export default function UserSearch({ onFollowChange, onOpenProfile, onOpenMenu }
     allResults.groups.length > 0
 
   return (
-    <div className="max-w-3xl mx-auto p-4">
-      {/* Search input */}
-      <div className="bg-white rounded-xl shadow-sm p-4 mb-4">
-        <div className="relative">
-          <input
-            type="text"
-            autoFocus
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Dishes, places, people"
-            className="w-full px-4 py-3 pr-10 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-400 focus:border-transparent"
-          />
-          <div className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 text-lg">Search</div>
-        </div>
+    <div className="screen space-y-8">
+      <h1 className="title">Search</h1>
+      <div>
+        <label className="sr-only" htmlFor="find-food">Search</label>
+        <input
+          id="find-food"
+          type="text"
+          autoFocus
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          placeholder="Dishes, places, people"
+          className="field"
+        />
         <MenuFinderControls
           dietary={dietary}
           onToggleDietary={(key) => setDietary((current) => current.includes(key) ? current.filter((item) => item !== key) : [...current, key])}
@@ -357,13 +356,13 @@ export default function UserSearch({ onFollowChange, onOpenProfile, onOpenMenu }
         <>
           {/* â”€â”€ Restaurants â”€â”€ */}
           {allResults.restaurants.length > 0 && (
-            <div className="mb-4">
-              <h3 className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2 px-1">Restaurants</h3>
-              <div className="space-y-2">
+            <div>
+              <h2 className="meta mb-3">Restaurants</h2>
+              <div className="space-y-4">
                 {allResults.restaurants.map((r) => (
                   <div
                     key={r.id}
-                    className="bg-white rounded-xl shadow-sm p-3 cursor-pointer hover:shadow-md hover:bg-amber-50 transition-all flex items-center gap-3"
+                    className="flex cursor-pointer items-center gap-4 py-2"
                     onClick={() => onOpenMenu?.({ restaurant: r.name, name: r.name, dish: r.dish, location: r.location })}
                   >
                     <div className="w-14 h-14 rounded-lg overflow-hidden bg-amber-100 shrink-0 flex items-center justify-center">
@@ -387,8 +386,8 @@ export default function UserSearch({ onFollowChange, onOpenProfile, onOpenMenu }
 
           {/* â”€â”€ Dishes â”€â”€ */}
           {allResults.dishes.length > 0 && (
-            <div className="mb-4">
-              <h3 className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2 px-1">Dishes</h3>
+            <div>
+              <h2 className="meta mb-3">Dishes</h2>
               <div className="space-y-2">
                 {allResults.dishes.map((d, idx) => (
                   <DishResult
@@ -409,19 +408,19 @@ export default function UserSearch({ onFollowChange, onOpenProfile, onOpenMenu }
 
           {/* â”€â”€ People â”€â”€ */}
           {allResults.users.length > 0 && (
-            <div className="mb-4">
-              <h3 className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2 px-1">People</h3>
-              <div className="space-y-2">
+            <div>
+              <h2 className="meta mb-3">People</h2>
+              <div className="space-y-4">
                 {allResults.users.map((user) => {
                   const privateAccount = isUserPrivate(user)
                   const followingUser = isFollowing(user.id, user)
                   const requestPending = String(user?.followRequestStatus || '').toLowerCase() === 'pending'
                   return (
-                    <div key={user.id} className="bg-white rounded-xl shadow-sm p-3 flex items-center justify-between">
+                    <div key={user.id} className="flex items-center justify-between gap-3 py-1">
                       <div className="flex items-center gap-3">
                         <button
                           onClick={() => onOpenProfile?.(user)}
-                          className="w-11 h-11 rounded-full bg-gradient-to-br from-orange-400 to-red-500 flex items-center justify-center text-white font-bold hover:opacity-90 text-sm"
+                          className="flex h-11 w-11 items-center justify-center rounded-full bg-[var(--brand-soft)] text-sm font-semibold text-[var(--brand)]"
                         >
                           {user.avatar
                             ? <img src={user.avatar} alt="" className="w-full h-full rounded-full object-cover" />
@@ -445,13 +444,7 @@ export default function UserSearch({ onFollowChange, onOpenProfile, onOpenMenu }
                         <button
                           onClick={() => handleFollowUser(user)}
                           disabled={listFollowLoading === user.id}
-                          className={`px-3 py-1.5 rounded-lg text-sm font-semibold disabled:opacity-50 ${
-                            followingUser || requestPending
-                              ? 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                              : privateAccount
-                                ? 'bg-blue-600 text-white hover:bg-blue-700'
-                                : 'bg-amber-500 text-white hover:bg-amber-600'
-                          }`}
+                          className={`btn ${followingUser || requestPending ? 'btn-quiet' : 'btn-primary'} disabled:opacity-50`}
                         >
                           {listFollowLoading === user.id
                             ? '…'
@@ -473,14 +466,14 @@ export default function UserSearch({ onFollowChange, onOpenProfile, onOpenMenu }
 
           {/* â”€â”€ Groups â”€â”€ */}
           {allResults.groups.length > 0 && (
-            <div className="mb-4">
-              <h3 className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2 px-1">Groups</h3>
+            <div>
+              <h2 className="meta mb-3">Groups</h2>
               <div className="space-y-2">
                 {allResults.groups.map((g) => (
                   <div
                     key={g.id}
                     onClick={() => window.location.href = '/#/groups'}
-                    className="bg-white rounded-xl shadow-sm p-3 cursor-pointer hover:shadow-md hover:bg-amber-50 transition-all"
+                    className="cursor-pointer py-2"
                   >
                     <div className="font-semibold text-gray-900 text-sm">{g.name}</div>
                     <div className="text-xs text-gray-500">

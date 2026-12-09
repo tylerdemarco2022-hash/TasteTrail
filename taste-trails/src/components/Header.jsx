@@ -93,8 +93,8 @@ export default function Header({ title, onNotificationsClick, onSearchClick, onS
   }, [])
 
   return (
-    <header className="sticky top-0 z-30 border-b border-[var(--line)] bg-[var(--paper)]/95 backdrop-blur" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
-      <div className="mx-auto flex h-14 max-w-lg items-center justify-between px-4">
+    <header className="sticky top-0 z-30 bg-[var(--paper)]/95 backdrop-blur" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+      <div className="mx-auto flex h-16 max-w-lg items-center justify-between px-5">
         <p className="font-display text-lg text-[var(--ink)]">{title || 'TasteTrails'}</p>
         <div className="flex items-center">
           <button
@@ -106,7 +106,7 @@ export default function Header({ title, onNotificationsClick, onSearchClick, onS
             }}
             className="relative flex h-11 w-11 items-center justify-center rounded-full text-[var(--ink)]"
           >
-            <Bell className="h-5 w-5" />
+            <Bell className="h-6 w-6" strokeWidth={1.75} />
             {notificationCount > 0 && (
               <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--brand)] px-1 text-[10px] font-bold text-white">
                 {notificationCount > 9 ? '9+' : notificationCount}

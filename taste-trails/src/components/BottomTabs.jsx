@@ -11,7 +11,7 @@ const TABS = [
 export default function BottomTabs({ active, onTabClick }) {
   return (
     <nav
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-[var(--line)] bg-[var(--surface)]/95 backdrop-blur"
+      className="fixed inset-x-0 bottom-0 z-40 bg-[var(--paper)]/95 backdrop-blur"
       style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
       aria-label="Main"
     >
@@ -26,9 +26,9 @@ export default function BottomTabs({ active, onTabClick }) {
               aria-label={tab.label}
               aria-current={on ? 'page' : undefined}
               onClick={() => onTabClick?.(tab.id)}
-              className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${on ? 'text-[var(--brand)]' : 'text-[var(--mute)]'}`}
+              className={`flex min-h-[56px] flex-1 flex-col items-center justify-center gap-1 text-[11px] font-medium ${on ? 'text-[var(--brand)]' : 'text-[var(--mute)]'}`}
             >
-              <Icon className="h-5 w-5" strokeWidth={on ? 2.4 : 1.8} />
+              <Icon className="h-6 w-6" strokeWidth={1.75} />
               {tab.label}
             </button>
           )

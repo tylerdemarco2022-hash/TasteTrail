@@ -104,9 +104,9 @@ export default function RestaurantPage({ post, onBack }) {
         <PlacePhoto src={post?.image} attribution={post?.photoAttribution} className="h-52" />
         <button type="button" onClick={onBack} className="btn btn-quiet absolute left-4 top-[max(0.75rem,env(safe-area-inset-top))]">Back</button>
       </div>
-      <div className="mx-auto max-w-lg px-4 py-4">
-        <h1 className="font-display text-4xl leading-none">{name}</h1>
-        <p className="mt-2 text-sm text-[var(--mute)]">
+      <div className="mx-auto max-w-lg px-5 py-6">
+        <h1 className="title">{name}</h1>
+        <p className="meta mt-2">
           {[post?.cuisine, post?.neighborhood, post?.distanceMiles != null ? `${Number(post.distanceMiles).toFixed(1)} mi` : null, post?.rating ? Number(post.rating).toFixed(1) : null].filter(Boolean).join(' · ')}
         </p>
         <div className="mt-4 flex gap-2">
@@ -133,7 +133,7 @@ export default function RestaurantPage({ post, onBack }) {
 
       {tab === 'Overview' && (
         <section className="mx-auto max-w-lg space-y-3 p-4">
-          <div className="bg-white rounded-2xl p-4 border border-gray-200">
+          <div className="py-2">
             <p className="text-sm">{post?.address || post?.location || 'Address not listed'}</p>
             {post?.hours && <p className="mt-2 text-sm">{post.hours}</p>}
           </div>
@@ -141,7 +141,7 @@ export default function RestaurantPage({ post, onBack }) {
       )}
 
       {tab === 'Menu' && (
-        <section className="mx-auto max-w-lg space-y-3 p-4">
+        <section className="mx-auto max-w-lg space-y-6 px-5 py-6">
           <label className="sr-only" htmlFor="menu-search">Search this menu</label>
           <input id="menu-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search" className="field" />
           {loading && <div className="skeleton h-24" />}
@@ -168,7 +168,7 @@ export default function RestaurantPage({ post, onBack }) {
                     setOpenSections((current) => ({ ...current, [section.name]: true }))
                     document.getElementById(`menu-section-${section.name}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
                   }}
-                  className="shrink-0 min-h-11 rounded-full border border-[var(--line)] bg-[var(--surface)] px-3 text-sm font-semibold"
+                  className="chip shrink-0"
                 >
                   {section.name}
                 </button>
@@ -178,33 +178,34 @@ export default function RestaurantPage({ post, onBack }) {
           {sections.map((section) => {
             const open = query ? true : openSections[section.name]
             return (
-              <div key={section.name} id={`menu-section-${section.name}`} className="scroll-mt-24 bg-white rounded-2xl border border-gray-200">
-                <button type="button" className="w-full min-h-11 px-4 text-left font-semibold" aria-expanded={!!open} onClick={() => setOpenSections((current) => ({ ...current, [section.name]: !current[section.name] }))}>
-                  {section.name} · {section.items.length}
+              <div key={section.name} id={`menu-section-${section.name}`} className="scroll-mt-24">
+                <button type="button" className="flex min-h-11 w-full items-baseline justify-between text-left text-lg font-semibold" aria-expanded={!!open} onClick={() => setOpenSections((current) => ({ ...current, [section.name]: !current[section.name] }))}>
+                  <span>{section.name}</span>
+                  <span className="meta">{section.items.length}</span>
                 </button>
                 {open && section.items.map((item) => (
-                  <div key={item.name} data-dish={item.name} className="px-4 py-3 border-t border-gray-100">
-                    <div className="flex justify-between gap-3">
-                      <div>
-                        <div className="font-medium text-gray-900">{item.name}</div>
+                  <div key={item.name} data-dish={item.name} className="py-4">
+                    <div className="flex items-baseline justify-between gap-4">
+                      <div className="min-w-0">
+                        <div className="font-semibold text-[var(--ink)]">{item.name}</div>
                         {item.description && (
-                          <button type="button" className={`mt-1 text-left text-sm text-[var(--mute)] ${expanded[item.name] ? '' : 'line-clamp-2'}`} aria-expanded={!!expanded[item.name]} onClick={() => setExpanded((current) => ({ ...current, [item.name]: !current[item.name] }))}>
+                          <button type="button" className={`meta mt-1 text-left ${expanded[item.name] ? '' : 'line-clamp-1'}`} aria-expanded={!!expanded[item.name]} onClick={() => setExpanded((current) => ({ ...current, [item.name]: !current[item.name] }))}>
                             {item.description}
                           </button>
                         )}
                         {Array.isArray(item.dietaryLabels) && item.dietaryLabels.length > 0 && (
-                          <p className="text-xs text-gray-500 mt-1">{item.dietaryLabels.map((tag) => tag.label).join(' · ')}</p>
+                          <p className="meta mt-1">{item.dietaryLabels.map((tag) => tag.label).join(' · ')}</p>
                         )}
                       </div>
-                      <div className="text-right shrink-0">
-                        <div className="text-sm font-semibold">{formatPublishedPrice(item.price) || ''}</div>
-                        <div className="text-xs text-[var(--mute)]" title={item.community?.score != null ? 'Weighted score. People who use the whole scale count more.' : undefined}>{item.community?.score != null ? `${Number(item.community.score).toFixed(1)} · ${item.community.count}` : ''}</div>
+                      <div className="shrink-0 text-right">
+                        <div className="font-semibold">{formatPublishedPrice(item.price) || ''}</div>
+                        <div className="meta" title={item.community?.score != null ? 'Weighted score. People who use the whole scale count more.' : undefined}>{item.community?.score != null ? `${Number(item.community.score).toFixed(1)} · ${item.community.count}` : ''}</div>
                       </div>
                     </div>
-                    <div className="mt-2 flex gap-2">
-                      <button type="button" onClick={() => setRatingDish(item.name)} className="min-h-11 px-3 rounded-full bg-amber-500 text-white text-sm font-semibold">Rate</button>
-                      <button type="button" aria-label="Want to try" onClick={() => save('dish', item.name, 'want')} className="flex h-11 w-11 items-center justify-center rounded-full border border-[var(--line)]"><Bookmark className="h-4 w-4" /></button>
-                      <button type="button" aria-label="Visited" onClick={() => save('dish', item.name, 'visited')} className="flex h-11 w-11 items-center justify-center rounded-full border border-[var(--line)]"><Check className="h-4 w-4" /></button>
+                    <div className="mt-3 flex items-center gap-2">
+                      <button type="button" onClick={() => setRatingDish(item.name)} className="btn btn-primary">Rate</button>
+                      <button type="button" aria-label="Want to try" onClick={() => save('dish', item.name, 'want')} className="flex h-11 w-11 items-center justify-center rounded-full"><Bookmark className="h-5 w-5" /></button>
+                      <button type="button" aria-label="Visited" onClick={() => save('dish', item.name, 'visited')} className="flex h-11 w-11 items-center justify-center rounded-full"><Check className="h-5 w-5" /></button>
                     </div>
                   </div>
                 ))}
@@ -230,7 +231,7 @@ export default function RestaurantPage({ post, onBack }) {
       {tab === 'Photos' && (
         <section className="p-4">
           {photos.length === 0 ? (
-            <div className="bg-white rounded-2xl p-6 text-center border border-gray-200">
+            <div className="py-8 text-center">
               <p>No photos.</p>
               <button type="button" onClick={() => setTab('Menu')} className="btn btn-primary mt-3">Rate</button>
             </div>
@@ -245,14 +246,14 @@ export default function RestaurantPage({ post, onBack }) {
       {tab === 'Reviews' && (
         <section className="p-4 space-y-2">
           {(menu?.reviews || []).length === 0 ? (
-            <div className="bg-white rounded-2xl p-6 text-center border border-gray-200">
+            <div className="py-8 text-center">
               <p>No ratings.</p>
               <button type="button" onClick={() => setTab('Menu')} className="btn btn-primary mt-3">Rate</button>
             </div>
           ) : menu.reviews.map((review) => (
-            <article key={review.id} className="bg-white rounded-2xl p-4 border border-gray-200">
-              <p className="font-semibold">{review.dish} · {Number(review.rating).toFixed(1)} / 10</p>
-              <p className="text-sm text-gray-600">{review.user?.name}</p>
+            <article key={review.id} className="py-3">
+              <p className="font-semibold">{review.dish} · {Number(review.rating).toFixed(1)}</p>
+              <p className="meta">{review.user?.name}</p>
               {review.note && <p className="text-sm mt-1">{review.note}</p>}
             </article>
           ))}

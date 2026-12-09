@@ -45,9 +45,9 @@ export default function Login({ onLogin, onSwitchToSignup }) {
   return (
     <div className="min-h-dvh bg-[var(--paper)] px-5 py-10" style={{ paddingTop: 'max(2.5rem, env(safe-area-inset-top))' }}>
       <div className="mx-auto w-full max-w-md">
-        <h1 className="font-display text-4xl leading-tight text-[var(--ink)]">Discover food worth remembering.</h1>
+        <h1 className="title">Discover food worth remembering.</h1>
 
-        <div className="surface mt-8 p-5">
+        <div className="mt-8">
 
           {error && (
             <div className="mt-4 flex items-start gap-2 rounded-xl bg-red-50 p-3 text-sm text-red-700">
@@ -119,21 +119,9 @@ export default function Login({ onLogin, onSwitchToSignup }) {
           </form>
 
           {/* Divider */}
-          <div className="relative my-6">
-            <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-gray-300"></div>
-            </div>
-            <div className="relative flex justify-center text-sm">
-              <span className="px-4 bg-white text-gray-500">New to TasteTrails?</span>
-            </div>
-          </div>
-
-          {/* Sign Up Link */}
-          <button
-            onClick={onSwitchToSignup}
-            className="btn btn-quiet mt-3 w-full"
-          >
-            Create Account
+          <p className="meta mt-8 text-center">New here?</p>
+          <button type="button" onClick={onSwitchToSignup} className="btn btn-quiet mt-3 w-full">
+            Create account
           </button>
         </div>
 

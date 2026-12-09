@@ -128,13 +128,13 @@ export default function Home({ onOpen }) {
 
   return (
     <main className="screen space-y-8">
-      <h1 className="font-display text-4xl leading-[1.05] text-[var(--ink)]">Discover food worth remembering.</h1>
+      <h1 className="title">Discover food worth remembering.</h1>
       {featured && (
         <button type="button" onClick={() => openPlace(featured)} className="surface block w-full overflow-hidden text-left" aria-label={`Featured restaurant ${featured.name}`}>
-          <PlacePhoto src={featured.image} attribution={featured.photoAttribution} className="h-56 w-full" />
-          <div className="space-y-1 px-4 py-4">
+          <PlacePhoto src={featured.image} attribution={featured.photoAttribution} className="aspect-[3/2] w-full" />
+          <div className="space-y-2 px-4 py-4">
             <h2 className="text-2xl font-semibold">{featured.name}</h2>
-            <p className="text-sm text-[var(--mute)]">{[featured.cuisine, featured.distanceMiles != null ? `${Number(featured.distanceMiles).toFixed(1)} mi` : featured.neighborhood].filter(Boolean).join(' · ')}</p>
+            <p className="meta">{[featured.cuisine, featured.distanceMiles != null ? `${Number(featured.distanceMiles).toFixed(1)} mi` : null].filter(Boolean).join(' · ')}</p>
             {featured.foodScore != null && <p className="text-sm" title="Weighted score. People who use the whole scale count more.">{Number(featured.foodScore).toFixed(1)}{featured.foodScoreCount ? ` · ${featured.foodScoreCount}` : ''}</p>}
           </div>
         </button>
@@ -174,7 +174,7 @@ export default function Home({ onOpen }) {
       )}
       {loading && <div className="space-y-6"><div className="skeleton h-64" /><div className="skeleton h-64" /></div>}
       {!loading && visible.length === 0 && !error && !finding && <p className="text-sm text-[var(--mute)]">No restaurants.</p>}
-      <div className="space-y-6">
+      <div className="space-y-8">
         {visible.map((place) => <RestaurantCard key={place.id || place.name} place={place} onOpen={openPlace} />)}
       </div>
     </main>

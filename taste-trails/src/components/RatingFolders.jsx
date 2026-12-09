@@ -108,7 +108,7 @@ export default function RatingFolders({ userId, own = false, onOpenDish }) {
         </div>
       )}
       {!folders.length && <p className="text-sm text-[var(--mute)]">No ratings yet.</p>}
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-4">
         {folders.map((folder) => (
           <button key={folder.restaurant} type="button" className="surface overflow-hidden text-left" onClick={() => openFolder(folder)} aria-label={`${folder.restaurant}, ${folder.count} ratings, average ${Number(folder.average).toFixed(1)}`}>
             <PlacePhoto src={photoSrc(folder.photo)} attribution={folder.photo?.source === 'google' || folder.photo?.source === 'wikimedia' ? folder.photo.attribution : null} className="h-28 w-full" />

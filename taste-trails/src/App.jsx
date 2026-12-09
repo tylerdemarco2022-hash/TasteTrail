@@ -291,7 +291,7 @@ function App() {
             <Routes>
               <Route path="/" element={<PhotoFeed onOpenRestaurant={openMenu} onOpenProfile={handleOpenProfile} />} />
               <Route path="/discover" element={<Home onOpen={openMenu} />} />
-              <Route path="/search" element={<div className="screen"><UserSearch onFollowChange={() => {}} onOpenProfile={handleOpenProfile} onOpenMenu={openMenu} /></div>} />
+              <Route path="/search" element={<UserSearch onFollowChange={() => {}} onOpenProfile={handleOpenProfile} onOpenMenu={openMenu} />} />
               <Route path="/rate" element={<RateScreen />} />
               <Route path="/community" element={<CommunityFeed posts={communityPosts} onAddComment={handleAddComment} onRestaurantClick={openMenu} />} />
               <Route path="/groups" element={<Groups />} />

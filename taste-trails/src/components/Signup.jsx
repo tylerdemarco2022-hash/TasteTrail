@@ -51,16 +51,11 @@ export default function Signup({ onSignup, onSwitchToLogin }) {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-orange-50 to-red-50 flex items-center justify-center p-4">
+    <div className="flex min-h-dvh items-center justify-center bg-[var(--paper)] px-5 py-10">
       <div className="w-full max-w-md">
-        {/* Logo/Brand */}
-        <div className="text-center mb-8">
-          <h1 className="font-display text-4xl text-[var(--ink)]">Create account</h1>
-        </div>
+        <h1 className="title mb-8">Create account</h1>
 
-        {/* Signup Card */}
-        <div className="bg-white rounded-2xl shadow-xl p-8">
-          <h2 className="text-2xl font-bold text-gray-800 mb-6 text-center">Create Account</h2>
+        <div>
 
           {error && (
             <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg flex items-start gap-2">
@@ -85,7 +80,7 @@ export default function Signup({ onSignup, onSwitchToLogin }) {
                   onChange={(e) => setName(e.target.value)}
                   placeholder="John Doe"
                   required
-                  className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent outline-none transition"
+                  className="field pl-10"
                 />
               </div>
             </div>
@@ -103,7 +98,7 @@ export default function Signup({ onSignup, onSwitchToLogin }) {
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@example.com"
                   required
-                  className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent outline-none transition"
+                  className="field pl-10"
                 />
               </div>
             </div>
@@ -122,7 +117,7 @@ export default function Signup({ onSignup, onSwitchToLogin }) {
                   placeholder="••••••••"
                   required
                   minLength={6}
-                  className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent outline-none transition"
+                  className="field pl-10"
                 />
               </div>
               {password && password.length >= 6 && (
@@ -146,7 +141,7 @@ export default function Signup({ onSignup, onSwitchToLogin }) {
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   placeholder="••••••••"
                   required
-                  className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-500 focus:border-transparent outline-none transition"
+                  className="field pl-10"
                 />
               </div>
               {confirmPassword && password === confirmPassword && (
@@ -165,7 +160,7 @@ export default function Signup({ onSignup, onSwitchToLogin }) {
             <button
               type="submit"
               disabled={loading}
-              className="w-full bg-gradient-to-r from-orange-500 to-red-500 text-white py-3 rounded-lg font-semibold hover:from-orange-600 hover:to-red-600 transition-all shadow-lg hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+              className="btn btn-primary flex w-full items-center justify-center gap-2 disabled:opacity-50"
             >
               {loading ? (
                 <>
@@ -182,21 +177,9 @@ export default function Signup({ onSignup, onSwitchToLogin }) {
           </form>
 
           {/* Divider */}
-          <div className="relative my-6">
-            <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-gray-300"></div>
-            </div>
-            <div className="relative flex justify-center text-sm">
-              <span className="px-4 bg-white text-gray-500">Already have an account?</span>
-            </div>
-          </div>
-
-          {/* Login Link */}
-          <button
-            onClick={onSwitchToLogin}
-            className="w-full py-3 border-2 border-gray-300 rounded-lg font-semibold text-gray-700 hover:border-orange-500 hover:text-orange-500 transition-all"
-          >
-            Log In
+          <p className="meta mt-8 text-center">Already have an account?</p>
+          <button type="button" onClick={onSwitchToLogin} className="btn btn-quiet mt-3 w-full">
+            Log in
           </button>
         </div>
         <div className="mt-4 text-center text-sm text-gray-500">

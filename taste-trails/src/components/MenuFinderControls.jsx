@@ -47,11 +47,7 @@ export default function MenuFinderControls({
               key={option.key}
               type="button"
               onClick={() => onToggleDietary?.(option.key)}
-              className={`px-2.5 py-1 rounded-full text-xs font-semibold border ${
-                active
-                  ? 'bg-amber-500 text-white border-amber-500'
-                  : 'bg-white text-gray-600 border-gray-200 hover:bg-amber-50'
-              }`}
+              className={`chip text-xs ${active ? 'bg-[var(--brand)] text-white' : ''}`}
             >
               {option.label}
             </button>

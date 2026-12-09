@@ -104,7 +104,7 @@ export function Composer({ onClose, onPosted }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-3">
-      <div className="surface max-h-[90vh] w-full max-w-md overflow-y-auto p-4" role="dialog" aria-label="New post">
+      <div className="surface max-h-[90vh] w-full max-w-md overflow-y-auto p-5" role="dialog" aria-label="New post">
         <div className="mb-3 flex items-center justify-between">
           <button type="button" className="btn btn-quiet" onClick={onClose}>Close</button>
           <button type="button" className="btn btn-primary" onClick={publish} disabled={busy}>{busy ? 'Posting' : 'Post'}</button>
@@ -200,7 +200,7 @@ export default function PhotoFeed({ onOpenRestaurant, onOpenProfile }) {
 
   return (
     <main
-      className="screen space-y-6"
+      className="screen space-y-8"
       onTouchStart={(event) => { event.currentTarget.dataset.y = String(event.touches[0].clientY) }}
       onTouchMove={(event) => {
         const start = Number(event.currentTarget.dataset.y || 0)
@@ -218,25 +218,25 @@ export default function PhotoFeed({ onOpenRestaurant, onOpenProfile }) {
       )}
       {posts.map((post) => (
         <article key={post.id} className="surface overflow-hidden">
-          <div className="flex items-center justify-between px-3 py-2">
+          <div className="flex items-center justify-between px-4 py-3">
             <button type="button" className="text-left" onClick={() => onOpenProfile?.(post.author)}>
               <span className="block text-sm font-semibold">{post.author?.username || post.author?.name}</span>
               {post.demo && <span className="text-xs text-[var(--mute)]">Demo</span>}
             </button>
-            <button type="button" aria-label="Post actions" onClick={() => setMenu(post)}><MoreHorizontal className="h-5 w-5" /></button>
+            <button type="button" aria-label="Post actions" className="flex h-11 w-11 items-center justify-center" onClick={() => setMenu(post)}><MoreHorizontal className="h-6 w-6" strokeWidth={1.75} /></button>
           </div>
           <button type="button" className="block w-full" onDoubleClick={() => like(post)} aria-label="Photo">
             <div className={`aspect-[4/5] w-full overflow-hidden ${post.photo ? '' : 'plate'}`}>
               {post.photo ? <img src={post.photo.startsWith('/') ? `${API_BASE_URL}${post.photo}` : post.photo} alt="" className="h-full w-full object-cover" /> : null}
             </div>
           </button>
-          <div className="flex items-center gap-1 px-2 py-1">
-            <button type="button" aria-label={post.liked ? 'Unlike' : 'Like'} onClick={() => like(post)}><Heart className={`h-6 w-6 ${post.liked ? 'fill-[var(--brand)] text-[var(--brand)]' : ''}`} /></button>
-            <button type="button" aria-label="Comments" onClick={() => openComments(post)}><MessageCircle className="h-6 w-6" /></button>
-            <button type="button" aria-label="Save" onClick={() => act(post, 'save')}><Bookmark className={`h-6 w-6 ${post.saved ? 'fill-current' : ''}`} /></button>
+          <div className="flex items-center px-2 py-1">
+            <button type="button" aria-label={post.liked ? 'Unlike' : 'Like'} className="flex h-11 w-11 items-center justify-center" onClick={() => like(post)}><Heart className={`h-6 w-6 ${post.liked ? 'fill-[var(--brand)] text-[var(--brand)]' : ''}`} strokeWidth={1.75} /></button>
+            <button type="button" aria-label="Comments" className="flex h-11 w-11 items-center justify-center" onClick={() => openComments(post)}><MessageCircle className="h-6 w-6" strokeWidth={1.75} /></button>
+            <button type="button" aria-label="Save" className="flex h-11 w-11 items-center justify-center" onClick={() => act(post, 'save')}><Bookmark className={`h-6 w-6 ${post.saved ? 'fill-current' : ''}`} strokeWidth={1.75} /></button>
             <span className="ml-auto text-sm">{post.likeCount}</span>
           </div>
-          <div className="space-y-1 px-3 pb-3 text-sm">
+          <div className="space-y-2 px-4 pb-4 text-sm">
             {(post.restaurant || post.dish) && (
               <button type="button" className="font-semibold" onClick={() => onOpenRestaurant?.({ restaurant: post.restaurant, name: post.restaurant, dish: post.dish })}>
                 {[post.restaurant, post.dish].filter(Boolean).join(' · ')}
@@ -244,14 +244,14 @@ export default function PhotoFeed({ onOpenRestaurant, onOpenProfile }) {
             )}
             {post.rating != null && <p>{Number(post.rating).toFixed(1)}</p>}
             {post.caption && <p>{post.caption}</p>}
-            <button type="button" className="text-[var(--mute)]" onClick={() => openComments(post)}>{post.commentCount} comments · {ago(post.createdAt)}</button>
+            <button type="button" className="meta" onClick={() => openComments(post)}>{post.commentCount} comments · {ago(post.createdAt)}</button>
           </div>
         </article>
       ))}
       {cursor && <button type="button" className="btn btn-quiet w-full" onClick={() => load()}>More</button>}
       {commentsFor && (
         <div className="fixed inset-0 z-50 flex items-end bg-black/40 p-3" role="dialog" aria-label="Comments">
-          <div className="surface w-full max-w-md space-y-3 p-4">
+          <div className="surface w-full max-w-md space-y-4 p-5">
             <button type="button" className="btn btn-quiet" onClick={() => setCommentsFor(null)}>Close</button>
             {comments.map((comment) => <p key={comment.id} className="text-sm"><span className="font-semibold">{comment.user?.username}</span> {comment.text}</p>)}
             <form className="flex gap-2" onSubmit={(event) => { event.preventDefault(); sendComment() }}>
@@ -263,7 +263,7 @@ export default function PhotoFeed({ onOpenRestaurant, onOpenProfile }) {
       )}
       {menu && (
         <div className="fixed inset-0 z-50 flex items-end bg-black/40 p-3">
-          <div className="surface w-full space-y-2 p-4">
+          <div className="surface w-full space-y-3 p-5">
             {menu.userId === JSON.parse(localStorage.getItem('user_profile') || '{}').id && <button type="button" className="btn btn-quiet w-full" onClick={() => act(menu, 'delete')}>Delete</button>}
             <button type="button" className="btn btn-quiet w-full" onClick={() => act(menu, 'report')}>Report</button>
             <button type="button" className="btn btn-quiet w-full" onClick={() => { onOpenProfile?.(menu.author); setMenu(null) }}>Block from profile</button>
