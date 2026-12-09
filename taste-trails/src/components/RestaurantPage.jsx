@@ -77,7 +77,10 @@ export default function RestaurantPage({ post, onBack }) {
   const website = menu?.website || menu?.sourceUrl || post?.website || null
   const photos = [
     ...(post?.image ? [{ src: post.image, label: name }] : []),
-    ...((menu?.reviews || []).filter((review) => review.photo).map((review) => ({ src: review.photo, label: review.dish })))
+    ...((menu?.reviews || []).filter((review) => review.photo).map((review) => ({
+      src: String(review.photo).startsWith('/') ? `${API_BASE_URL}${review.photo}` : review.photo,
+      label: review.dish
+    })))
   ]
 
   async function save(kind, itemName, status) {

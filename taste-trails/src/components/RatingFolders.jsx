@@ -90,7 +90,7 @@ export default function RatingFolders({ userId, own = false, onOpenDish }) {
                 </span>
                 <span className="mt-1 block text-sm text-[var(--mute)]">{[shortDate(rating.rated_at), rating.note].filter(Boolean).join(' · ')}</span>
               </button>
-              {rating.photo && <img src={rating.photo} alt="" className="mt-2 h-24 w-full rounded-xl object-cover" />}
+              {rating.photo && <img src={rating.photo.startsWith('/') ? `${API_BASE_URL}${rating.photo}` : rating.photo} alt="" className="mt-2 h-24 w-full rounded-xl object-cover" />}
               {own && <button type="button" className="mt-2 text-sm text-[var(--mute)]" onClick={() => remove(rating)}>Delete</button>}
             </div>
           ))}

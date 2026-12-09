@@ -576,10 +576,10 @@ export function createSocialGraph({
   function cleanPhoto(value) {
     const photo = String(value || '')
     if (!photo) return null
-    if (!/^data:image\/(?:jpeg|jpg|png|webp);base64,/i.test(photo) || photo.length > 500000) {
-      return { error: 'Use a photo under 500KB.' }
-    }
-    return photo
+    if (photo.startsWith('/api/media/')) return photo.slice(0, 200)
+    if (/^https:\/\/\S+$/i.test(photo)) return photo.slice(0, 500)
+    if (/^data:image\/(?:jpeg|jpg|png|webp);base64,/i.test(photo) && photo.length <= 500000) return photo
+    return { error: 'Use a JPEG, PNG, or WebP photo.' }
   }
 
   function addRating(userId, payload = {}) {

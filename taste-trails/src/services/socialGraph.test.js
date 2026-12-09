@@ -108,6 +108,45 @@ test('a private rating stays hidden and a public 9.2 is a real score', () => {
   assert.equal(bad.status, 400)
 })
 
+test('a dish rating keeps an uploaded photo and refuses a photo that is not an image', () => {
+  const { social, addUser } = harness()
+  const casey = addUser({ id: 'casey', name: 'Casey', username: 'casey' })
+  const saved = social.addRating(casey.id, {
+    dish_name: 'Avocado Toast',
+    restaurant_name: "Angeline's",
+    rating: 8.5,
+    photo: '/api/media/toast.jpg'
+  })
+  assert.equal(saved.status, 201)
+  assert.equal(saved.body.rating.photo, '/api/media/toast.jpg')
+  const folder = social.ratingFolder(casey.id, casey.id, "Angeline's")
+  assert.equal(folder.body.ratings[0].photo, '/api/media/toast.jpg')
+  const replaced = social.addRating(casey.id, {
+    dish_name: 'Avocado Toast',
+    restaurant_name: "Angeline's",
+    rating: 9,
+    photo: 'https://example.com/toast.jpg'
+  })
+  assert.equal(replaced.status, 200)
+  assert.equal(replaced.body.rating.photo, 'https://example.com/toast.jpg')
+  assert.equal(replaced.body.rating.rating, 9)
+  const bad = social.addRating(casey.id, {
+    dish_name: 'Eggs in Purgatory',
+    restaurant_name: "Angeline's",
+    rating: 7,
+    photo: 'not-a-photo'
+  })
+  assert.equal(bad.status, 400)
+  const huge = social.addRating(casey.id, {
+    dish_name: 'Eggs in Purgatory',
+    restaurant_name: "Angeline's",
+    rating: 7,
+    photo: `data:image/jpeg;base64,${'a'.repeat(500000)}`
+  })
+  assert.equal(huge.status, 400)
+  assert.equal(social.ratingFolder(casey.id, casey.id, "Angeline's").body.ratings.length, 1)
+})
+
 test('a dish rating updates its restaurant folder and an empty folder disappears', () => {
   const { social, addUser } = harness()
   const casey = addUser({ id: 'casey', name: 'Casey', username: 'casey' })

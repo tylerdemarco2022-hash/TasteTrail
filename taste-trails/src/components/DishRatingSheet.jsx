@@ -1,24 +1,18 @@
 import { useState } from 'react'
+import { API_BASE_URL } from '../config/api'
 
 export default function DishRatingSheet({ dish, restaurant, area, onClose, onSaved }) {
   const [score, setScore] = useState(8)
   const [note, setNote] = useState('')
-  const [photo, setPhoto] = useState(null)
+  const [file, setFile] = useState(null)
+  const [preview, setPreview] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
 
-  async function readPhoto(file) {
-    if (!file) return
-    const data = await new Promise((resolve) => {
-      const reader = new FileReader()
-      reader.onload = () => resolve(reader.result)
-      reader.readAsDataURL(file)
-    })
-    if (typeof data === 'string' && data.length > 500000) {
-      setError('That photo is too large. Try a smaller one.')
-      return
-    }
-    setPhoto(data)
+  function choosePhoto(next) {
+    setError('')
+    setFile(next || null)
+    setPreview(next ? URL.createObjectURL(next) : '')
   }
 
   async function submit() {
@@ -30,7 +24,19 @@ export default function DishRatingSheet({ dish, restaurant, area, onClose, onSav
         setError('Log in to rate a dish.')
         return
       }
-      const { API_BASE_URL } = await import('../config/api')
+      let photo = null
+      if (file) {
+        const form = new FormData()
+        form.append('image', file, file.name || 'photo.jpg')
+        const uploaded = await fetch(`${API_BASE_URL}/api/media`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` },
+          body: form
+        })
+        const media = await uploaded.json().catch(() => ({}))
+        if (!uploaded.ok) throw new Error(media.error || 'Could not save that photo')
+        photo = media.url
+      }
       const res = await fetch(`${API_BASE_URL}/api/dish-reviews`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
@@ -50,8 +56,8 @@ export default function DishRatingSheet({ dish, restaurant, area, onClose, onSav
       }
       onSaved?.(data)
       window.dispatchEvent(new Event('ratingSaved'))
-    } catch {
-      setError('Could not save that rating')
+    } catch (err) {
+      setError(err.message || 'Could not save that rating')
     } finally {
       setBusy(false)
     }
@@ -77,8 +83,8 @@ export default function DishRatingSheet({ dish, restaurant, area, onClose, onSav
         <label className="sr-only" htmlFor="dish-note">Note</label>
         <input id="dish-note" value={note} onChange={(event) => setNote(event.target.value)} placeholder="Note" className="field mt-4" />
         <label className="sr-only" htmlFor="dish-photo">Photo</label>
-        <input id="dish-photo" type="file" accept="image/*" onChange={(event) => readPhoto(event.target.files?.[0])} className="mt-1 text-sm" />
-        {photo && <img src={photo} alt="" className="mt-2 h-28 w-full rounded-2xl object-cover" />}
+        <input id="dish-photo" type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => choosePhoto(event.target.files?.[0])} className="mt-1 text-sm" />
+        {preview && <img src={preview} alt="" className="mt-2 h-28 w-full rounded-2xl object-cover" />}
         {error && <p className="mt-2 text-sm text-red-700">{error}</p>}
         <div className="mt-5 flex gap-2">
           <button type="button" onClick={onClose} className="btn btn-quiet flex-1">Cancel</button>
