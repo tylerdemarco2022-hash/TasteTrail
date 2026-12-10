@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Heart, MessageCircle, Bookmark, MoreHorizontal } from 'lucide-react'
 import { API_BASE_URL } from '../config/api'
+import { feedViewState } from '../services/feedState'
 
 function headers() {
   const token = localStorage.getItem('access_token')
@@ -138,17 +139,28 @@ export default function PhotoFeed({ onOpenRestaurant, onOpenProfile }) {
   const [draft, setDraft] = useState('')
   const [menu, setMenu] = useState(null)
   const [pull, setPull] = useState(0)
+  const [loading, setLoading] = useState(true)
+  const [failed, setFailed] = useState(false)
 
   async function load({ reset = false } = {}) {
-    const params = new URLSearchParams()
-    if (!reset && cursor) params.set('cursor', cursor)
-    const res = await fetch(`${API_BASE_URL}/api/feed?${params}`, { headers: headers() })
-    const data = await res.json()
-    if (!res.ok) return
-    setPosts((current) => reset ? (data.posts || []) : [...current, ...(data.posts || [])])
-    setCursor(data.nextCursor || null)
-    setSuggestions(data.suggestions || [])
-    setFallback(Boolean(data.fallback))
+    if (reset) setLoading(true)
+    try {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new Error('offline')
+      const params = new URLSearchParams()
+      if (!reset && cursor) params.set('cursor', cursor)
+      const res = await fetch(`${API_BASE_URL}/api/feed?${params}`, { headers: headers() })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data.error || 'Could not load the feed')
+      setPosts((current) => reset ? (data.posts || []) : [...current, ...(data.posts || [])])
+      setCursor(data.nextCursor || null)
+      setSuggestions(data.suggestions || [])
+      setFallback(Boolean(data.fallback))
+      setFailed(false)
+    } catch {
+      setFailed(true)
+    } finally {
+      setLoading(false)
+    }
   }
 
   useEffect(() => { load({ reset: true }).catch(() => {}) }, [])
@@ -208,7 +220,22 @@ export default function PhotoFeed({ onOpenRestaurant, onOpenProfile }) {
       }}
       onTouchEnd={() => { if (pull > 70) load({ reset: true }); setPull(0) }}
     >
-      {pull > 40 && <p className="text-center text-sm text-[var(--mute)]">Refresh</p>}
+      {pull > 40 && <p className="meta text-center">Refresh</p>}
+      {feedViewState({ loading, failed, postCount: posts.length }) === 'loading' && (
+        <div className="skeleton aspect-[4/5] w-full" />
+      )}
+      {feedViewState({ loading, failed, postCount: posts.length }) === 'error' && (
+        <div className="space-y-3">
+          <p className="meta">Can’t load photos. Check your connection.</p>
+          <button type="button" className="btn btn-quiet" onClick={() => load({ reset: true })}>Try again</button>
+        </div>
+      )}
+      {feedViewState({ loading, failed, postCount: posts.length }) === 'stale' && (
+        <button type="button" className="meta" onClick={() => load({ reset: true })}>Can’t refresh. Try again.</button>
+      )}
+      {feedViewState({ loading, failed, postCount: posts.length }) === 'empty' && (
+        <p className="meta">No photos yet.</p>
+      )}
       {fallback && suggestions.length > 0 && (
         <div className="flex gap-2 overflow-x-auto">
           {suggestions.map((person) => (
@@ -227,7 +254,7 @@ export default function PhotoFeed({ onOpenRestaurant, onOpenProfile }) {
           </div>
           <button type="button" className="block w-full" onDoubleClick={() => like(post)} aria-label="Photo">
             <div className={`aspect-[4/5] w-full overflow-hidden ${post.photo ? '' : 'plate'}`}>
-              {post.photo ? <img src={post.photo.startsWith('/') ? `${API_BASE_URL}${post.photo}` : post.photo} alt="" className="h-full w-full object-cover" /> : null}
+              {post.photo ? <img src={post.photo.startsWith('/') ? `${API_BASE_URL}${post.photo}` : post.photo} alt="" loading="lazy" className="h-full w-full object-cover" /> : null}
             </div>
           </button>
           <div className="flex items-center px-2 py-1">
