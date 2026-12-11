@@ -159,9 +159,20 @@ Dish search reads real menu items from restaurant websites and menu PDFs. Result
 
 | Variable | Required for | Notes |
 | --- | --- | --- |
-| `GOOGLE_PLACES_API_KEY` | Richer nearby restaurants (website, hours, rating, photo) | Places API (New). Leave unset to use OpenStreetMap, which needs no key. This key does not contain menu items. Nearby Search Enterprise is about $35 per 1,000 requests after 1,000 free requests each month. A photo image is a separate request, about $7 per 1,000 after 1,000 free. A few dozen lookups a day stays at $0 or a few dollars. |
+| `GOOGLE_PLACES_API_KEY` | Richer nearby restaurants (website, hours, rating, photo) | Places API (New). Leave unset to use OpenStreetMap, which needs no key. This key does not contain menu items. Nearby Search Enterprise is about $35 per 1,000 requests after 1,000 free requests each month. A photo image is a separate request, about $7 per 1,000 after 1,000 free. A few dozen lookups a day stays at $0 or a few dollars. When this key is set, restaurant photos come from Places with the required photographer credit. Otherwise the server uses the preview image on the restaurant's own menu page, then a Wikimedia Commons image from the place's OpenStreetMap tag. Image addresses are cached for 7 days. The app does not search Google Images, Yelp, or Instagram. |
 | `MENU_CACHE_TTL_HOURS` | No | How long a fetched menu is reused. |
 | `MENU_CACHE_DIR` | No | Cache directory. Defaults to `data/menu-cache` and is not committed. |
+
+Discovery follows the phone's location, or a city someone types. Any new area is looked up on demand. OpenStreetMap is the broad source; Google Places is merged in when the key above is set. Menus are read from the restaurant's own site, including public menu hosts such as Toast, Square, BentoBox, Popmenu, and SinglePlatform. The crawl respects robots.txt, waits between requests to the same site, and stores restaurants and dishes in `data/catalog.sqlite` (gitignored, shaped so it can move to Postgres later). Places with no published menu stay hidden.
+
+Seed a city before a trip, or let the first visitor there fill it in:
+
+```bash
+npm run seed -- --city "Charlotte, NC" --radius 10
+npm run refresh-menus
+```
+
+The API process also keeps a queue running and refreshes areas people have opened, once a day around 08:00 UTC. That only happens while the server is up, so a host or a daily `npm run refresh-menus` cron is what keeps the catalog current.
 
 `YELP_API_KEY` does not return dish lists. It is not used for live menus.
 

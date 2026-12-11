@@ -47,11 +47,7 @@ export default function MenuFinderControls({
               key={option.key}
               type="button"
               onClick={() => onToggleDietary?.(option.key)}
-              className={`px-2.5 py-1 rounded-full text-xs font-semibold border ${
-                active
-                  ? 'bg-amber-500 text-white border-amber-500'
-                  : 'bg-white text-gray-600 border-gray-200 hover:bg-amber-50'
-              }`}
+              className={`chip text-xs ${active ? 'bg-[var(--brand)] text-white' : ''}`}
             >
               {option.label}
             </button>
@@ -98,10 +94,7 @@ export default function MenuFinderControls({
           </button>
         )}
       </div>
-      {locationNote && <p className="text-xs text-gray-500">{locationNote}</p>}
-      <p className="text-xs text-amber-800">
-        Dietary matches are estimated from menu wording and can miss unlisted ingredients. Confirm with the restaurant.
-      </p>
+      {locationNote && <p className="sr-only">{locationNote}</p>}
     </div>
   )
 }

@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
-import { X, User, Shield, Database, LogOut, Trash2, Save, Eye, EyeOff, Bell, Leaf, Palette, Info, Camera } from 'lucide-react'
+import { X, User, Shield, Database, Trash2, Save, Eye, EyeOff, Bell, Leaf, Palette, Info, Camera } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import NotificationSettings from './NotificationSettings'
 import PrivacyPolicy from './PrivacyPolicy'
@@ -65,6 +65,9 @@ export default function Settings({ onClose }) {
   const [avatarUrl, setAvatarUrl]       = useState(() => loadUserScopedValue('taste-trails-avatar', null))
   const [profileSaving, setProfileSaving] = useState(false)
   const [pwSaving, setPwSaving]         = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [deleting, setDeleting]         = useState(false)
+  const [deleteError, setDeleteError]   = useState('')
 
   // Privacy
   const [privateProfile, setPrivateProfile] = useState(profile?.is_private || false)
@@ -175,13 +178,15 @@ export default function Settings({ onClose }) {
   }
 
   const handleDeleteAccount = async () => {
-    if (!confirm('Permanently delete your account? This cannot be undone.'))  return
-    if (!confirm('All posts, ratings, and data will be deleted forever — are you sure?')) return
+    setDeleting(true)
+    setDeleteError('')
     try {
       await apiCall('DELETE', '/auth/account')
     } catch (err) {
-      console.warn('Delete account API error (clearing data and logging out anyway):', err.message)
-      alert('The server could not delete the account. Data on this device will still be removed. Try again when you are online if the account remains.')
+      console.warn('Delete account API error:', err.message)
+      setDeleteError('Could not delete the account. Try again when you are online.')
+      setDeleting(false)
+      return
     }
     try {
       const rawPosts = localStorage.getItem('community-posts')
@@ -265,15 +270,15 @@ export default function Settings({ onClose }) {
           </button>
         </div>
 
-        <div className="flex flex-1 overflow-hidden">
+        <div className="flex flex-1 flex-col overflow-hidden sm:flex-row">
 
           {/* Sidebar */}
-          <div className="w-48 bg-gray-50 border-r border-gray-200 p-4 space-y-1 overflow-y-auto flex-shrink-0">
+          <div className="flex gap-1 overflow-x-auto border-b border-gray-200 bg-gray-50 p-2 sm:w-48 sm:flex-col sm:space-y-1 sm:overflow-y-auto sm:border-b-0 sm:border-r sm:p-4">
             {TABS.map(({ key, label, Icon }) => (
               <button
                 key={key}
                 onClick={() => setActiveTab(key)}
-                className={`w-full text-left py-2 px-3 rounded-lg font-medium transition flex items-center gap-2 text-sm ${
+                className={`shrink-0 text-left py-2 px-3 rounded-lg font-medium transition flex items-center gap-2 text-sm sm:w-full ${
                   activeTab === key
                     ? 'bg-orange-500 text-white'
                     : 'text-gray-700 hover:bg-gray-100'
@@ -398,27 +403,9 @@ export default function Settings({ onClose }) {
                 </div>
 
                 {/* Danger Zone */}
-                <div className="border-t border-red-100 pt-6">
-                  <h3 className="text-base font-semibold text-red-600 mb-3">Danger Zone</h3>
-                  <div className="space-y-3">
-                    <button
-                      onClick={logout}
-                      className="w-full bg-gray-100 text-gray-700 py-2 px-4 rounded-lg font-semibold hover:bg-gray-200 transition flex items-center justify-center gap-2 text-sm"
-                    >
-                      <LogOut className="w-4 h-4" />
-                      Log Out
-                    </button>
-                    <button
-                      onClick={handleDeleteAccount}
-                      className="w-full bg-red-500 text-white py-2 px-4 rounded-lg font-semibold hover:bg-red-600 transition flex items-center justify-center gap-2 text-sm"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                      Delete Account Permanently
-                    </button>
-                    <p className="text-xs text-gray-400 text-center">
-                      Permanently deletes your profile, ratings, and all stored data
-                    </p>
-                  </div>
+                <div className="pt-6 space-y-3">
+                  <button type="button" onClick={logout} className="btn btn-quiet w-full">Log out</button>
+                  <button type="button" onClick={() => { setDeleteError(''); setConfirmDelete(true) }} className="btn btn-quiet w-full">Delete account</button>
                 </div>
               </div>
             )}
@@ -629,7 +616,7 @@ export default function Settings({ onClose }) {
                     {[
                       { label: 'Terms of Use', action: () => setShowTerms(true) },
                       { label: 'Privacy Policy', action: () => setShowPrivacy(true) },
-                      { label: 'Delete Account', action: () => { setActiveTab('account') } },
+                      { label: 'Delete account', action: () => { setDeleteError(''); setConfirmDelete(true) } },
                     ].map(({ label, action }) => (
                       <button
                         key={label}
@@ -653,6 +640,19 @@ export default function Settings({ onClose }) {
       </div>
       {showPrivacy && <PrivacyPolicy onClose={() => setShowPrivacy(false)} />}
       {showTerms && <TermsOfUse onClose={() => setShowTerms(false)} />}
+      {confirmDelete && (
+        <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/40 p-3" role="dialog" aria-label="Delete account">
+          <div className="surface w-full max-w-md p-6">
+            <h2 className="text-2xl font-semibold">Delete account</h2>
+            <p className="meta mt-2">This removes your profile, photos, and ratings. It cannot be undone.</p>
+            {deleteError && <p className="mt-3 text-sm text-red-700">{deleteError}</p>}
+            <div className="mt-6 flex gap-2">
+              <button type="button" className="btn btn-quiet flex-1" onClick={() => setConfirmDelete(false)} disabled={deleting}>Cancel</button>
+              <button type="button" className="btn btn-primary flex-1" onClick={handleDeleteAccount} disabled={deleting}>{deleting ? 'Deleting' : 'Delete'}</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

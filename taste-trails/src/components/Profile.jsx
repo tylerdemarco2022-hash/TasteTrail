@@ -5,6 +5,8 @@ import StarRating from './StarRating'
 import Saved from './Saved'
 import EditRatingModal from './EditRatingModal'
 import EditBioModal from './EditBioModal'
+import RatingFolders from './RatingFolders'
+import PostGrid from './PostGrid'
 import { API_BASE_URL } from '../config/api'
 import {
   getActiveProfileId,
@@ -13,36 +15,6 @@ import {
   saveUserScopedValue,
   setPrivateProfileForUser
 } from '../utils/accountStorage'
-
-function MyDishes() {
-  const { profile } = useAuth()
-  const [ratings, setRatings] = useState([])
-  const [saves, setSaves] = useState([])
-  useEffect(() => {
-    const token = localStorage.getItem('access_token')
-    if (!token || !profile?.id) return
-    const headers = { Authorization: `Bearer ${token}` }
-    fetch(`${API_BASE_URL}/api/ratings?userId=${encodeURIComponent(profile.id)}`, { headers })
-      .then((res) => res.ok ? res.json() : { ratings: [] })
-      .then((data) => setRatings(Array.isArray(data.ratings) ? data.ratings : []))
-      .catch(() => setRatings([]))
-    fetch(`${API_BASE_URL}/api/saves`, { headers })
-      .then((res) => res.ok ? res.json() : { saves: [] })
-      .then((data) => setSaves(Array.isArray(data.saves) ? data.saves : []))
-      .catch(() => setSaves([]))
-  }, [profile?.id])
-  if (!ratings.length && !saves.length) return null
-  return (
-    <div className="mt-3 space-y-1 text-sm text-gray-700">
-      {ratings.slice(0, 5).map((rating) => (
-        <p key={rating.id}>{rating.dish_name} at {rating.restaurant_name} · {Number(rating.rating).toFixed(1)} / 10</p>
-      ))}
-      {saves.slice(0, 5).map((save) => (
-        <p key={save.id}>{save.status === 'visited' ? 'Visited' : 'Want to try'}: {save.name}{save.restaurant ? ` at ${save.restaurant}` : ''}</p>
-      ))}
-    </div>
-  )
-}
 
 /**
  * Profile Component - User's Own Profile with Privacy Toggle
@@ -55,17 +27,17 @@ function MyDishes() {
  * - Changes are saved to the backend and synchronized with the profile
  */
 
-export default function Profile({ userPosts = [], onEditPost, onDeletePost }) {
+export default function Profile({ userPosts = [], onEditPost, onDeletePost, onOpenDish }) {
   const { profile, user, refreshProfile } = useAuth()
   const profileId = profile?.id || getActiveProfileId()
   const [gallery, setGallery] = useState([])
   const [badges, setBadges] = useState([])
-  const [activeTab, setActiveTab] = useState('my-content') // 'my-content' or 'saved'
+  const [activeTab, setActiveTab] = useState('posts')
   const [menuOpen, setMenuOpen] = useState(null)
   const [editingItem, setEditingItem] = useState(null)
   const [editingBio, setEditingBio] = useState(false)
   const [bio, setBio] = useState(() =>
-    loadUserScopedValue('user_bio', 'Welcome to TasteTrails! Start exploring and rating dishes.', profileId)
+    loadUserScopedValue('user_bio', 'Rate the dishes you order.', profileId)
   )
   const [isPrivate, setIsPrivate] = useState(false)
   const [updatingPrivacy, setUpdatingPrivacy] = useState(false)
@@ -79,7 +51,7 @@ export default function Profile({ userPosts = [], onEditPost, onDeletePost }) {
   }, [profile])
 
   useEffect(() => {
-    setBio(loadUserScopedValue('user_bio', 'Welcome to TasteTrails! Start exploring and rating dishes.', profileId))
+    setBio(loadUserScopedValue('user_bio', 'Rate the dishes you order.', profileId))
   }, [profileId])
 
   useEffect(() => {
@@ -234,106 +206,63 @@ export default function Profile({ userPosts = [], onEditPost, onDeletePost }) {
   const userRole = profile?.role || 'user'
 
   return (
-    <div className="max-w-3xl mx-auto p-4">
-      <div className="bg-white rounded-xl p-4 shadow-sm mb-4">
-        <div className="flex items-center gap-4">
-          <div className="w-20 h-20 rounded-full bg-gradient-to-br from-orange-400 to-red-500 flex items-center justify-center text-white text-3xl font-bold">
-            {displayName.charAt(0).toUpperCase()}
-          </div>
-          <div className="flex-1">
-            <div className="text-lg font-semibold flex items-center gap-2">
-              {displayName}
-              {userRole === 'admin' && (
-                <span className="text-xs bg-purple-100 text-purple-700 px-2 py-1 rounded-full font-semibold">
-                  Admin
-                </span>
-              )}
-            </div>
-            <div className="text-sm text-gray-500">{userEmail}</div>
-            <p className="mt-2 text-gray-700">{bio}</p>
-            <MyDishes />
-            
-            {/* Privacy Toggle - Instagram Style */}
-            <div className="mt-3 flex items-center gap-3">
-              <button
-                onClick={() => setEditingBio(true)}
-                className="px-3 py-1 text-sm bg-amber-500 text-white rounded-lg hover:bg-amber-600 font-semibold"
-              >
-                Edit Profile
-              </button>
-              
-              <button
-                onClick={handlePrivacyToggle}
-                disabled={updatingPrivacy}
-                className={`flex items-center gap-2 px-3 py-1 text-sm rounded-lg font-semibold transition-colors ${
-                  isPrivate
-                    ? 'bg-gray-200 text-gray-700 hover:bg-gray-300'
-                    : 'bg-green-100 text-green-700 hover:bg-green-200'
-                }`}
-                title={isPrivate ? 'Account is private. Only followers can see your posts.' : 'Account is public. Anyone can see your posts.'}
-              >
-                {isPrivate ? <Lock className="w-4 h-4" /> : <Unlock className="w-4 h-4" />}
-                {updatingPrivacy ? 'Updating...' : isPrivate ? 'Private' : 'Public'}
-              </button>
-            </div>
-          </div>
+    <div className="screen space-y-8">
+      <div className="flex items-center gap-4">
+        <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[var(--brand-soft)] text-2xl font-semibold text-[var(--brand)]">
+          {displayName.charAt(0).toUpperCase()}
         </div>
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-2xl font-semibold">
+            {displayName}
+            {userRole === 'admin' && <span className="meta ml-2">Admin</span>}
+          </h1>
+          <p className="meta truncate">{userEmail}</p>
+        </div>
+      </div>
+      {bio && <p className="meta">{bio}</p>}
+      <div className="flex flex-wrap gap-2">
+        <button type="button" onClick={() => setEditingBio(true)} className="btn btn-quiet">Edit profile</button>
+        <button
+          type="button"
+          onClick={handlePrivacyToggle}
+          disabled={updatingPrivacy}
+          className="btn btn-quiet inline-flex items-center gap-2"
+          title={isPrivate ? 'Account is private. Only followers can see your posts.' : 'Account is public. Anyone can see your posts.'}
+        >
+          {isPrivate ? <Lock className="h-4 w-4" /> : <Unlock className="h-4 w-4" />}
+          {updatingPrivacy ? 'Updating' : isPrivate ? 'Private' : 'Public'}
+        </button>
+      </div>
 
-        <div className="mt-4 flex gap-6">
-          <div><div className="font-semibold">{gallery.length}</div><div className="text-sm text-gray-500">Rated Dishes</div></div>
-          <div><div className="font-semibold">{badges.length}</div><div className="text-sm text-gray-500">Badges</div></div>
-          <div><div className="font-semibold">0</div><div className="text-sm text-gray-500">Following</div></div>
+      <div className="space-y-4">
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className={`btn ${activeTab === 'posts' ? 'btn-primary' : 'btn-quiet'}`} onClick={() => setActiveTab('posts')}>Posts</button>
+          <button type="button" className={`btn ${activeTab === 'folders' ? 'btn-primary' : 'btn-quiet'}`} onClick={() => setActiveTab('folders')}>Folders</button>
+          <button type="button" className={`btn ${activeTab === 'saved' ? 'btn-primary' : 'btn-quiet'}`} onClick={() => setActiveTab('saved')}>Saved</button>
+          <button type="button" className={`btn ${activeTab === 'my-content' ? 'btn-primary' : 'btn-quiet'}`} onClick={() => setActiveTab('my-content')}>Content</button>
         </div>
+        {activeTab === 'folders' && <RatingFolders userId={profile?.id} own onOpenDish={onOpenDish} />}
+        {activeTab === 'posts' && <PostGrid userId={profile?.id} />}
+        {activeTab === 'saved' && <Saved />}
       </div>
 
       {/* Badges Section */}
       {badges.length > 0 && (
-        <div className="bg-white rounded-xl p-4 shadow-sm mb-4">
-          <h3 className="font-semibold text-lg mb-3">🏆 My Badges</h3>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-            {badges.map((badge) => (
-              <div key={badge.id} className="bg-gradient-to-br from-yellow-50 to-orange-50 rounded-lg p-3 border-2 border-yellow-200 text-center">
-                <div className="text-3xl mb-1">{badge.name.split(' ')[0]}</div>
-                <div className="text-xs font-semibold text-gray-700">{badge.name.split(' ').slice(1).join(' ')}</div>
-                <div className="text-xs text-gray-500 mt-1">
-                  {new Date(badge.earnedAt).toLocaleDateString()}
-                </div>
-              </div>
-            ))}
-          </div>
+        <div className="grid grid-cols-2 gap-4">
+          {badges.map((badge) => (
+            <div key={badge.id} className="py-2">
+              <div className="font-semibold">{badge.name}</div>
+              <div className="meta">{new Date(badge.earnedAt).toLocaleDateString()}</div>
+            </div>
+          ))}
         </div>
       )}
 
-      {/* Tab Switcher */}
-      <div className="bg-white rounded-xl shadow-sm mb-4 p-1 flex gap-1">
-        <button
-          onClick={() => setActiveTab('my-content')}
-          className={`flex-1 py-2 px-4 rounded-lg font-semibold transition-colors text-sm ${
-            activeTab === 'my-content'
-              ? 'bg-amber-500 text-white'
-              : 'text-gray-600 hover:bg-gray-100'
-          }`}
-        >
-          My Content
-        </button>
-        <button
-          onClick={() => setActiveTab('saved')}
-          className={`flex-1 py-2 px-4 rounded-lg font-semibold transition-colors text-sm ${
-            activeTab === 'saved'
-              ? 'bg-amber-500 text-white'
-              : 'text-gray-600 hover:bg-gray-100'
-          }`}
-        >
-          Saved Items
-        </button>
-      </div>
-
-      {/* Content Area */}
-      {activeTab === 'my-content' ? (
+      {activeTab === 'my-content' && (
         <div className="space-y-3">
           {userPosts && userPosts.length > 0 ? (
             userPosts.map((post) => (
-              <div key={post.id} className="bg-white rounded-lg shadow-sm overflow-hidden relative">
+              <div key={post.id} className="relative py-3">
                 <div className="flex gap-3 p-3">
                   <img src={post.image} alt={post.dish} className="w-24 h-24 object-cover rounded" />
                   <div className="flex-1">
@@ -376,8 +305,8 @@ export default function Profile({ userPosts = [], onEditPost, onDeletePost }) {
           {gallery && gallery.length > 0 && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {gallery.map((g) => (
-                <div key={g.entryId} className="bg-white border rounded-xl shadow-sm overflow-hidden flex flex-col relative">
-                  <div className="relative h-48 bg-gradient-to-br from-orange-200 to-red-200 flex items-center justify-center text-3xl font-bold text-orange-800 overflow-hidden">
+                <div key={g.entryId} className="relative flex flex-col">
+                  <div className="relative flex h-40 items-center justify-center overflow-hidden rounded-2xl bg-[var(--brand-soft)] text-3xl font-semibold text-[var(--brand)]">
                     {g.image ? (
                       <img src={g.image} alt={g.dish} className="w-full h-full object-cover" />
                     ) : (
@@ -424,13 +353,9 @@ export default function Profile({ userPosts = [], onEditPost, onDeletePost }) {
             </div>
           )}
           {(!userPosts || userPosts.length === 0) && (!gallery || gallery.length === 0) && (
-            <div className="bg-white border rounded-lg p-4 text-center text-gray-500">
-              Dish scores you save from a menu are listed under your name. Photos you add on this device show up here.
-            </div>
+            <p className="meta">No notes yet.</p>
           )}
         </div>
-      ) : (
-        <Saved />
       )}
 
       {editingItem && (
