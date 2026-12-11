@@ -937,6 +937,7 @@ export function createSocialGraph({
   function purge(userId) {
     if (!userId) return
     const g = graph()
+    const postIds = new Set(g.posts.filter((row) => row.userId === userId).map((row) => row.id))
     g.follows = g.follows.filter((row) => !involves(row, userId))
     g.requests = g.requests.filter((row) => !involves(row, userId))
     g.blocks = g.blocks.filter((row) => !involves(row, userId))
@@ -946,9 +947,10 @@ export function createSocialGraph({
     g.lists = g.lists.filter((row) => row.userId !== userId)
     g.activity = g.activity.filter((row) => row.userId !== userId)
     g.saves = g.saves.filter((row) => row.userId !== userId)
-    g.likes = g.likes.filter((row) => row.userId !== userId)
-    g.comments = g.comments.filter((row) => row.userId !== userId)
-    g.notifications = g.notifications.filter((row) => row.userId !== userId && row.actorId !== userId)
+    g.likes = g.likes.filter((row) => row.userId !== userId && !postIds.has(row.postId))
+    g.comments = g.comments.filter((row) => row.userId !== userId && !postIds.has(row.postId))
+    g.notifications = g.notifications.filter((row) => row.userId !== userId && row.actorId !== userId && !postIds.has(row.postId))
+    if (g.raterStats) delete g.raterStats[userId]
     save(g)
   }
 

@@ -773,22 +773,21 @@ router.delete("/account", async (req, res) => {
     const auth = await resolveAuth(req);
     if (!auth.ok) return sendError(res, auth.status, auth.message);
 
+    const userId = auth.localUser?.id || auth.authUser?.id;
     if (hasSupabaseConfig && auth.authUser) {
       const { error } = await runSupabase(
         supabase.auth.admin.deleteUser(auth.authUser.id),
         "Supabase delete user"
       );
       if (error) return sendError(res, 400, error.message || "Failed to delete account");
-      return res.json({ success: true, message: "Account deleted" });
+    } else {
+      const users = listLocalUsers();
+      const filtered = users.filter((u) => u.id !== auth.localUser.id);
+      if (filtered.length === users.length) return sendError(res, 404, "User not found");
+      saveLocalUsers(filtered);
     }
-
-    // Local auth path
-    const users = listLocalUsers();
-    const filtered = users.filter((u) => u.id !== auth.localUser.id);
-    if (filtered.length === users.length) return sendError(res, 404, "User not found");
-    saveLocalUsers(filtered);
-    getSocialGraph().purge(auth.localUser.id);
-    sessions.purgeUser(auth.localUser.id);
+    getSocialGraph().purge(userId);
+    sessions.purgeUser(userId);
 
     return res.json({ success: true, message: "Account deleted" });
   } catch (error) {

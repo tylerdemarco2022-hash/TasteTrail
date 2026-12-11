@@ -179,6 +179,25 @@ test('a dish rating updates its restaurant folder and an empty folder disappears
   assert.equal(social.ratingFolder(casey.id, casey.id, '131 Main').status, 404)
 })
 
+test('deleting an account removes that person from scores, the feed, and follows', () => {
+  const { social, addUser } = harness()
+  const casey = addUser({ id: 'casey', name: 'Casey', username: 'casey' })
+  const blair = addUser({ id: 'blair', name: 'Blair', username: 'blair' })
+  social.follow(blair.id, casey.id)
+  social.rateDish(casey.id, { dish: 'Ribeye', restaurant: "Dean's Steakhouse", rating: 9.2, area: 'Charlotte' })
+  const post = social.addPost(casey.id, { caption: 'Night out', restaurant: "Dean's Steakhouse", photo: '/api/media/a.jpg' })
+  social.likePost(blair.id, post.body.post.id)
+  social.addComment(blair.id, post.body.post.id, 'Looks good')
+  const kept = social.addPost(blair.id, { caption: 'Still here', photo: '/api/media/b.jpg' })
+  social.purge(casey.id)
+  assert.equal(social.foodScores(blair.id).body.dishes.some((row) => row.dish === 'Ribeye'), false)
+  assert.equal(social.feed(blair.id).body.posts.some((row) => row.caption === 'Night out'), false)
+  assert.equal(social.feed(blair.id).body.posts.some((row) => row.id === kept.body.post.id), true)
+  assert.equal(social.listComments(blair.id, post.body.post.id).status, 404)
+  assert.equal(social.connections(blair.id, blair.id, 'following').body.users.length, 0)
+  assert.equal(social.ratingFolders(casey.id, casey.id).body.folders.length, 0)
+})
+
 test('the feed hides private posts, a like toggles, and a blocked caption is refused', () => {
   const { social, addUser } = harness()
   const casey = addUser({ id: 'casey', name: 'Casey', username: 'casey' })
