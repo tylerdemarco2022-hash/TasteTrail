@@ -3,6 +3,7 @@ import { API_BASE_URL } from '../config/api'
 import RestaurantCard, { PlacePhoto } from './RestaurantCard'
 import { pickFeatured } from '../services/featuredRestaurant'
 import { discoverSearch } from '../services/discoverQuery'
+import { feedViewState, isOfflineError } from '../services/feedState'
 
 const MARKETS = [
   { label: 'Charlotte', q: 'Charlotte, NC' },
@@ -15,6 +16,7 @@ export default function Home({ onOpen }) {
   const [places, setPlaces] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [failed, setFailed] = useState(false)
   const [placeLabel, setPlaceLabel] = useState('')
   const [scores, setScores] = useState([])
   const [restaurantScores, setRestaurantScores] = useState([])
@@ -38,10 +40,12 @@ export default function Home({ onOpen }) {
     if (!quiet) {
       setLoading(true)
       setError('')
+      setFailed(false)
     }
     try {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new Error('offline')
       const res = await fetch(`${API_BASE_URL}/api/nearby-restaurants?${params}`)
-      const data = await res.json()
+      const data = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(data.error || 'Nearby restaurants are unavailable right now.')
       setFinding(Boolean(data.findingMore))
       setPlaces((data.restaurants || []).map((place) => {
@@ -52,9 +56,12 @@ export default function Home({ onOpen }) {
           photoAttribution: place.photo?.source === 'google' || place.photo?.source === 'wikimedia' ? place.photo.attribution : null
         }
       }))
+      setFailed(false)
+      setError('')
     } catch (err) {
-      setPlaces([])
-      setError(err.message || 'Nearby restaurants are unavailable right now.')
+      const offline = isOfflineError(err, typeof navigator === 'undefined' ? true : navigator.onLine)
+      setFailed(true)
+      setError(offline ? '' : (err.message || 'Nearby restaurants are unavailable right now.'))
     } finally {
       if (!quiet) setLoading(false)
     }
@@ -151,9 +158,17 @@ export default function Home({ onOpen }) {
           </button>
         ))}
       </div>
-      {placeLabel && <p className="text-sm text-[var(--mute)]">Showing {placeLabel}</p>}
-      {error && <p className="text-sm text-red-700">{error}</p>}
-      {finding && <p className="text-sm text-[var(--mute)]">Finding more nearby</p>}
+      {placeLabel && <p className="meta">Showing {placeLabel}</p>}
+      {feedViewState({ loading, failed, postCount: places.length }) === 'error' && (
+        <div className="space-y-3">
+          <p className="meta">{error || 'Can’t load restaurants. Check your connection.'}</p>
+          <button type="button" className="btn btn-quiet" onClick={() => paramsRef.current && load(paramsRef.current)}>Try again</button>
+        </div>
+      )}
+      {feedViewState({ loading, failed, postCount: places.length }) === 'stale' && (
+        <button type="button" className="meta" onClick={() => paramsRef.current && load(paramsRef.current)}>Can’t refresh. Try again.</button>
+      )}
+      {finding && <p className="meta">Finding more nearby</p>}
       {cuisines.length > 0 && (
         <div className="flex gap-2 overflow-x-auto">
           <button type="button" onClick={() => setCuisine('')} className={`btn shrink-0 ${cuisine ? 'btn-quiet' : 'btn-primary'}`}>All</button>
@@ -173,7 +188,7 @@ export default function Home({ onOpen }) {
         </div>
       )}
       {loading && <div className="space-y-6"><div className="skeleton h-64" /><div className="skeleton h-64" /></div>}
-      {!loading && visible.length === 0 && !error && !finding && <p className="text-sm text-[var(--mute)]">No restaurants.</p>}
+      {feedViewState({ loading, failed, postCount: places.length }) === 'empty' && !finding && <p className="meta">No restaurants.</p>}
       <div className="space-y-8">
         {visible.map((place) => <RestaurantCard key={place.id || place.name} place={place} onOpen={openPlace} />)}
       </div>
