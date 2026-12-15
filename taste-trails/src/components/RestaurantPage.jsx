@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { Bookmark, Check, Info } from 'lucide-react'
 import { API_BASE_URL } from '../config/api'
 import { formatPublishedPrice } from '../services/menuPresentation'
+import { isOfflineError } from '../services/feedState'
+import { menuLoadState } from '../services/menuLoadState'
 import DishRatingSheet from './DishRatingSheet'
 import { PlacePhoto } from './RestaurantCard'
 
@@ -11,7 +13,8 @@ export default function RestaurantPage({ post, onBack }) {
   const name = post?.restaurant || post?.name || 'Restaurant'
   const [menu, setMenu] = useState(null)
   const [loading, setLoading] = useState(true)
-  const [notice, setNotice] = useState('')
+  const [failed, setFailed] = useState(false)
+  const [reloadKey, setReloadKey] = useState(0)
   const [tab, setTab] = useState('Menu')
   const [query, setQuery] = useState(post?.dish || '')
   const [openSections, setOpenSections] = useState({})
@@ -24,7 +27,9 @@ export default function RestaurantPage({ post, onBack }) {
     let cancelled = false
     async function load() {
       setLoading(true)
+      setFailed(false)
       try {
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new Error('offline')
         const params = new URLSearchParams({ name })
         if (post?.website) params.set('website', post.website)
         if (post?.menuUrl) params.set('menuUrl', post.menuUrl)
@@ -34,21 +39,21 @@ export default function RestaurantPage({ post, onBack }) {
         const res = await fetch(`${API_BASE_URL}/api/restaurant-menu?${params}`, {
           headers: token ? { Authorization: `Bearer ${token}` } : {}
         })
-        const data = await res.json()
+        const data = await res.json().catch(() => ({}))
         if (cancelled) return
         if (!res.ok) {
-          setNotice(data.error || 'Menu not available online')
           setMenu({ sections: [], source: 'unavailable', website: post?.website || null })
         } else {
           setMenu(data)
-          setNotice(data.message || '')
           const first = {}
           ;(data.sections || []).forEach((section) => { first[section.name] = true })
           setOpenSections(first)
         }
-      } catch {
-        if (!cancelled) {
-          setNotice('Menu not available online')
+      } catch (err) {
+        if (!cancelled && isOfflineError(err, typeof navigator === 'undefined' ? true : navigator.onLine)) {
+          setFailed(true)
+          setMenu((current) => (current?.sections?.length ? current : null))
+        } else if (!cancelled) {
           setMenu({ sections: [], source: 'unavailable', website: post?.website || null })
         }
       } finally {
@@ -57,7 +62,7 @@ export default function RestaurantPage({ post, onBack }) {
     }
     load()
     return () => { cancelled = true }
-  }, [name, post?.website, post?.menuUrl, post?.lat, post?.lon])
+  }, [name, post?.website, post?.menuUrl, post?.lat, post?.lon, reloadKey])
 
   useEffect(() => {
     const dish = post?.dish
@@ -144,11 +149,20 @@ export default function RestaurantPage({ post, onBack }) {
         <section className="mx-auto max-w-lg space-y-6 px-5 py-6">
           <label className="sr-only" htmlFor="menu-search">Search this menu</label>
           <input id="menu-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search" className="field" />
-          {loading && <div className="skeleton h-24" />}
-          {!loading && menu?.source === 'unavailable' && (
-            <div className="py-8 text-center">
-              <p>Menu not online.</p>
-              {website && <a className="btn btn-primary mt-3 inline-flex items-center" href={website} target="_blank" rel="noreferrer">Website</a>}
+          {menuLoadState({ loading, failed, sectionCount: menu?.sections?.length || 0 }) === 'loading' && <div className="skeleton h-24" />}
+          {menuLoadState({ loading, failed, sectionCount: menu?.sections?.length || 0 }) === 'error' && (
+            <div className="space-y-3">
+              <p className="meta">Can’t load this menu. Check your connection.</p>
+              <button type="button" className="btn btn-quiet" onClick={() => setReloadKey((value) => value + 1)}>Try again</button>
+            </div>
+          )}
+          {menuLoadState({ loading, failed, sectionCount: menu?.sections?.length || 0 }) === 'stale' && (
+            <button type="button" className="meta" onClick={() => setReloadKey((value) => value + 1)}>Can’t refresh. Try again.</button>
+          )}
+          {menuLoadState({ loading, failed, unavailable: menu?.source === 'unavailable', sectionCount: menu?.sections?.length || 0 }) === 'unavailable' && (
+            <div className="space-y-3">
+              <p className="meta">Menu not online.</p>
+              {website && <a className="btn btn-primary inline-flex items-center" href={website} target="_blank" rel="noreferrer">Website</a>}
             </div>
           )}
           {(menu?.worthOrdering || []).length > 0 && !query && (
@@ -266,10 +280,7 @@ export default function RestaurantPage({ post, onBack }) {
           restaurant={name}
           area={post?.neighborhood || ''}
           onClose={() => setRatingDish(null)}
-          onSaved={() => {
-            setRatingDish(null)
-            setNotice('')
-          }}
+          onSaved={() => setRatingDish(null)}
         />
       )}
     </div>
