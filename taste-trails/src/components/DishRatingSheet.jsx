@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { API_BASE_URL } from '../config/api'
+import { ratingPhrase } from '../services/ratingPhrase'
 
 export default function DishRatingSheet({ dish, restaurant, area, onClose, onSaved }) {
   const [score, setScore] = useState(8)
@@ -69,7 +70,7 @@ export default function DishRatingSheet({ dish, restaurant, area, onClose, onSav
         <p className="text-sm text-[var(--mute)]">{restaurant}</p>
         <h3 className="font-display text-2xl">{dish}</h3>
         <p className="mt-4 text-center font-display text-7xl leading-none text-[var(--brand)]" aria-hidden="true">{Number(score).toFixed(1)}</p>
-        <label className="sr-only" htmlFor="dish-score">Score out of 10</label>
+        <label className="sr-only" htmlFor="dish-score">{ratingPhrase(score)}</label>
         <input
           id="dish-score"
           type="range"
@@ -77,6 +78,7 @@ export default function DishRatingSheet({ dish, restaurant, area, onClose, onSav
           max="10"
           step="0.1"
           value={score}
+          aria-valuetext={ratingPhrase(score)}
           onChange={(event) => setScore(Number(event.target.value))}
           className="mt-3 w-full accent-[var(--brand)]"
         />
