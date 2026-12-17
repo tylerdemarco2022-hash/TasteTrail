@@ -4,6 +4,7 @@ import { API_BASE_URL } from '../config/api'
 import { formatPublishedPrice } from '../services/menuPresentation'
 import { isOfflineError } from '../services/feedState'
 import { menuLoadState } from '../services/menuLoadState'
+import { cuisineLabel } from '../services/cuisineLabel'
 import DishRatingSheet from './DishRatingSheet'
 import { PlacePhoto } from './RestaurantCard'
 
@@ -112,7 +113,7 @@ export default function RestaurantPage({ post, onBack }) {
       <div className="mx-auto max-w-lg px-5 py-6">
         <h1 className="title">{name}</h1>
         <p className="meta mt-2">
-          {[post?.cuisine, post?.neighborhood, post?.distanceMiles != null ? `${Number(post.distanceMiles).toFixed(1)} mi` : null, post?.rating ? Number(post.rating).toFixed(1) : null].filter(Boolean).join(' · ')}
+          {[cuisineLabel(post?.cuisine), post?.neighborhood, post?.distanceMiles != null ? `${Number(post.distanceMiles).toFixed(1)} mi` : null, post?.rating ? Number(post.rating).toFixed(1) : null].filter(Boolean).join(' · ')}
         </p>
         <div className="mt-4 flex gap-2">
           {website && <a className="btn btn-primary inline-flex items-center" href={website} target="_blank" rel="noreferrer">Website</a>}

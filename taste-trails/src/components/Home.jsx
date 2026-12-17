@@ -3,6 +3,7 @@ import { API_BASE_URL } from '../config/api'
 import RestaurantCard, { PlacePhoto } from './RestaurantCard'
 import { pickFeatured } from '../services/featuredRestaurant'
 import { discoverSearch } from '../services/discoverQuery'
+import { cuisineLabel } from '../services/cuisineLabel'
 import { feedViewState, isOfflineError } from '../services/feedState'
 
 const MARKETS = [
@@ -105,8 +106,8 @@ export default function Home({ onOpen }) {
     }
   }, [])
 
-  const cuisines = [...new Set(places.map((place) => place.cuisine).filter(Boolean))]
-  const visible = places.filter((place) => !cuisine || place.cuisine === cuisine)
+  const cuisines = [...new Set(places.map((place) => cuisineLabel(place.cuisine)).filter(Boolean))]
+  const visible = places.filter((place) => !cuisine || cuisineLabel(place.cuisine) === cuisine)
   const nearbyNames = new Set(visible.map((place) => String(place.name || '').toLowerCase()))
   const dishHits = scores.filter((row) => !nearbyNames.size || nearbyNames.has(String(row.restaurant || '').toLowerCase())).slice(0, 5)
   const featured = pickFeatured(visible, restaurantScores)
@@ -141,7 +142,7 @@ export default function Home({ onOpen }) {
           <PlacePhoto src={featured.image} attribution={featured.photoAttribution} className="aspect-[3/2] w-full" />
           <div className="space-y-2 px-4 py-4">
             <h2 className="text-2xl font-semibold">{featured.name}</h2>
-            <p className="meta">{[featured.cuisine, featured.distanceMiles != null ? `${Number(featured.distanceMiles).toFixed(1)} mi` : null].filter(Boolean).join(' · ')}</p>
+            <p className="meta">{[cuisineLabel(featured.cuisine), featured.distanceMiles != null ? `${Number(featured.distanceMiles).toFixed(1)} mi` : null].filter(Boolean).join(' · ')}</p>
             {featured.foodScore != null && <p className="text-sm" title="Weighted score. People who use the whole scale count more.">{Number(featured.foodScore).toFixed(1)}{featured.foodScoreCount ? ` · ${featured.foodScoreCount}` : ''}</p>}
           </div>
         </button>

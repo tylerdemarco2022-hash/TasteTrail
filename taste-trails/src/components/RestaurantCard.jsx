@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { cuisineLabel } from '../services/cuisineLabel'
 
 export function PlacePhoto({ src, attribution, className = '' }) {
   const [failed, setFailed] = useState(false)
@@ -13,7 +14,7 @@ export function PlacePhoto({ src, attribution, className = '' }) {
 
 export default function RestaurantCard({ place, onOpen }) {
   const distance = place.distanceMiles != null ? `${Number(place.distanceMiles).toFixed(1)} mi` : null
-  const meta = [place.cuisine, distance].filter(Boolean).join(' · ')
+  const meta = [cuisineLabel(place.cuisine), distance].filter(Boolean).join(' · ')
   const rating = Number(place.communityScore ?? place.rating)
   const hasRating = Number.isFinite(rating) && rating > 0
   return (
