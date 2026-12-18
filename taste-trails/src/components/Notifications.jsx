@@ -277,14 +277,14 @@ export default function Notifications() {
                     onClick={() => handleFollowRequest(request.id, 'approved')}
                     className="bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded-lg font-medium transition flex items-center gap-1"
                   >
-                    <Check className="w-4 h-4" />
+                    <Check aria-hidden="true" className="w-4 h-4" />
                     Approve
                   </button>
                   <button
                     onClick={() => handleFollowRequest(request.id, 'rejected')}
                     className="bg-gray-200 hover:bg-gray-300 text-gray-700 px-4 py-2 rounded-lg font-medium transition flex items-center gap-1"
                   >
-                    <X className="w-4 h-4" />
+                    <X aria-hidden="true" className="w-4 h-4" />
                     Decline
                   </button>
                 </div>
@@ -318,14 +318,14 @@ export default function Notifications() {
                     onClick={() => handleGroupRequest('accept', req.groupId, req.user)}
                     className="bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded-lg font-medium transition flex items-center gap-1"
                   >
-                    <Check className="w-4 h-4" />
+                    <Check aria-hidden="true" className="w-4 h-4" />
                     Accept
                   </button>
                   <button
                     onClick={() => handleGroupRequest('decline', req.groupId, req.user)}
                     className="bg-gray-200 hover:bg-gray-300 text-gray-700 px-4 py-2 rounded-lg font-medium transition flex items-center gap-1"
                   >
-                    <X className="w-4 h-4" />
+                    <X aria-hidden="true" className="w-4 h-4" />
                     Decline
                   </button>
                 </div>

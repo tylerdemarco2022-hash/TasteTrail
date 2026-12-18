@@ -170,6 +170,9 @@ export default function NotificationSettings() {
                 </div>
               </div>
               <button
+                type="button"
+                aria-label="Push notifications"
+                aria-pressed={pushEnabled}
                 onClick={() => setPushEnabled(!pushEnabled)}
                 className={`relative w-12 h-6 rounded-full transition-colors ${
                   pushEnabled ? 'bg-amber-500' : 'bg-gray-300'
@@ -193,6 +196,9 @@ export default function NotificationSettings() {
                 </div>
               </div>
               <button
+                type="button"
+                aria-label="Email alerts"
+                aria-pressed={emailEnabled}
                 onClick={() => setEmailEnabled(!emailEnabled)}
                 className={`relative w-12 h-6 rounded-full transition-colors ${
                   emailEnabled ? 'bg-amber-500' : 'bg-gray-300'
@@ -220,6 +226,9 @@ export default function NotificationSettings() {
                 </div>
               </div>
               <button
+                type="button"
+                aria-label="Notification sound"
+                aria-pressed={soundEnabled}
                 onClick={() => setSoundEnabled(!soundEnabled)}
                 className={`relative w-12 h-6 rounded-full transition-colors ${
                   soundEnabled ? 'bg-amber-500' : 'bg-gray-300'
@@ -377,7 +386,7 @@ export default function NotificationSettings() {
                 'Saving...'
               ) : saved ? (
                 <>
-                  <Check className="w-5 h-5" />
+                  <Check aria-hidden="true" className="w-5 h-5" />
                   Saved!
                 </>
               ) : (

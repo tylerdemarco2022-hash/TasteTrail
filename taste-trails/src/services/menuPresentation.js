@@ -1,3 +1,5 @@
+import { applyMenuCategories, STANDARD_CATEGORIES } from './menuCategories.js'
+
 export function formatPublishedPrice(price) {
   if (price == null || price === '') return null
   if (typeof price === 'string') {
@@ -43,15 +45,26 @@ export function menuLabelFromUrl(url) {
 
 export function groupPublishedSections(items) {
   const groups = new Map()
-  for (const item of items || []) {
-    if (!item?.name) continue
-    const menu = item.menu || menuLabelFromUrl(item.sourceUrl)
-    const category = String(item.category || '').trim()
-    const name = menu
-      ? (category && category.toLowerCase() !== 'menu' && !category.toLowerCase().startsWith(menu.toLowerCase()) ? `${menu} · ${category}` : menu)
-      : (category || 'Menu')
-    if (!groups.has(name)) groups.set(name, { name, items: [] })
+  function push(name, item, auto) {
+    if (!groups.has(name)) groups.set(name, { name, items: [], auto })
     groups.get(name).items.push(item)
   }
-  return [...groups.values()]
+  for (const item of applyMenuCategories(items)) {
+    if (!item?.name) continue
+    if (item.categorySource === 'published') {
+      const menu = item.menu || menuLabelFromUrl(item.sourceUrl)
+      const category = String(item.category || '').trim()
+      const name = menu
+        ? (category.toLowerCase() !== 'menu' && !category.toLowerCase().startsWith(menu.toLowerCase()) ? `${menu} · ${category}` : menu)
+        : category
+      push(name, item, false)
+    } else {
+      push(item.category || 'Entrées', item, true)
+    }
+  }
+  const published = [...groups.values()].filter((section) => !section.auto && section.items.length)
+  const auto = STANDARD_CATEGORIES
+    .map((name) => groups.get(name))
+    .filter((section) => section?.items?.length)
+  return [...published, ...auto]
 }

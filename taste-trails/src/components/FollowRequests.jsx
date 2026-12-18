@@ -157,7 +157,7 @@ const FollowRequests = () => {
               disabled={processing[request.id]}
               className="bg-green-600 hover:bg-green-700 disabled:bg-gray-600 text-white px-4 py-2 rounded-lg flex items-center gap-2 transition-colors"
             >
-              <Check className="w-4 h-4" />
+              <Check aria-hidden="true" className="w-4 h-4" />
               {processing[request.id] === 'accepting' ? 'Accepting...' : 'Accept'}
             </button>
             
@@ -166,7 +166,7 @@ const FollowRequests = () => {
               disabled={processing[request.id]}
               className="bg-gray-700 hover:bg-gray-600 disabled:bg-gray-600 text-white px-4 py-2 rounded-lg flex items-center gap-2 transition-colors"
             >
-              <X className="w-4 h-4" />
+              <X aria-hidden="true" className="w-4 h-4" />
               {processing[request.id] === 'declining' ? 'Declining...' : 'Decline'}
             </button>
           </div>
