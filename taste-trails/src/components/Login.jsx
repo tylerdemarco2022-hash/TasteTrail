@@ -111,7 +111,7 @@ export default function Login({ onLogin, onSwitchToSignup }) {
                 </>
               ) : (
                 <>
-                  <LogIn className="w-5 h-5" />
+                  <LogIn aria-hidden="true" className="w-5 h-5" />
                   Log In
                 </>
               )}

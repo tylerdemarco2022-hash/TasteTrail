@@ -189,6 +189,8 @@ const UserProfile = ({ user, onBack, onOpenDish }) => {
           </div>
           {!isOwnProfile && !blocked && (
             <button
+              type="button"
+              aria-pressed={isFollowingUser}
               onClick={updateFollow}
               disabled={busy || loading}
               className={`px-4 py-2 rounded-lg font-semibold transition-colors ${

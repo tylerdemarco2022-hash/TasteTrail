@@ -28,7 +28,7 @@ export default function BottomTabs({ active, onTabClick }) {
               onClick={() => onTabClick?.(tab.id)}
               className={`flex min-h-[56px] flex-1 flex-col items-center justify-center gap-1 text-[11px] font-medium ${on ? 'text-[var(--brand)]' : 'text-[var(--mute)]'}`}
             >
-              <Icon className="h-6 w-6" strokeWidth={1.75} />
+              <Icon aria-hidden="true" className="h-6 w-6" strokeWidth={1.75} />
               {tab.label}
             </button>
           )

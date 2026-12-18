@@ -419,6 +419,8 @@ export default function UserSearch({ onFollowChange, onOpenProfile, onOpenMenu }
                     <div key={user.id} className="flex items-center justify-between gap-3 py-1">
                       <div className="flex items-center gap-3">
                         <button
+                          type="button"
+                          aria-label={user.name ? `Open ${user.name}` : 'Open profile'}
                           onClick={() => onOpenProfile?.(user)}
                           className="flex h-11 w-11 items-center justify-center rounded-full bg-[var(--brand-soft)] text-sm font-semibold text-[var(--brand)]"
                         >
@@ -442,6 +444,8 @@ export default function UserSearch({ onFollowChange, onOpenProfile, onOpenMenu }
                       </div>
                       <div className="flex items-center gap-2">
                         <button
+                          type="button"
+                          aria-pressed={followingUser}
                           onClick={() => handleFollowUser(user)}
                           disabled={listFollowLoading === user.id}
                           className={`btn ${followingUser || requestPending ? 'btn-quiet' : 'btn-primary'} disabled:opacity-50`}

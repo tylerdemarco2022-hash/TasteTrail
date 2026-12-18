@@ -265,8 +265,8 @@ export default function Settings({ onClose }) {
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b border-gray-200 bg-gradient-to-r from-orange-50 to-red-50">
           <h2 className="text-2xl font-bold text-gray-800">Settings</h2>
-          <button onClick={onClose} className="p-2 hover:bg-white/50 rounded-lg transition">
-            <X className="w-6 h-6 text-gray-600" />
+          <button type="button" onClick={onClose} aria-label="Close" className="p-2 hover:bg-white/50 rounded-lg transition">
+            <X aria-hidden="true" className="w-6 h-6 text-gray-600" />
           </button>
         </div>
 
@@ -284,7 +284,7 @@ export default function Settings({ onClose }) {
                     : 'text-gray-700 hover:bg-gray-100'
                 }`}
               >
-                <Icon className="w-4 h-4" />
+                <Icon aria-hidden="true" className="w-4 h-4" />
                 {label}
               </button>
             ))}
@@ -310,10 +310,12 @@ export default function Settings({ onClose }) {
                           </div>
                       }
                       <button
+                        type="button"
                         onClick={() => avatarInputRef.current?.click()}
+                        aria-label="Change photo"
                         className="absolute bottom-0 right-0 w-7 h-7 bg-orange-500 rounded-full flex items-center justify-center shadow-md hover:bg-orange-600 transition"
                       >
-                        <Camera className="w-3.5 h-3.5 text-white" />
+                        <Camera aria-hidden="true" className="w-3.5 h-3.5 text-white" />
                       </button>
                       <input
                         ref={avatarInputRef}
@@ -360,7 +362,7 @@ export default function Settings({ onClose }) {
                       disabled={profileSaving}
                       className="w-full bg-orange-500 text-white py-2 px-4 rounded-lg font-semibold hover:bg-orange-600 disabled:opacity-50 transition flex items-center justify-center gap-2 text-sm"
                     >
-                      <Save className="w-4 h-4" />
+                      <Save aria-hidden="true" className="w-4 h-4" />
                       {profileSaving ? 'Saving…' : 'Save Profile'}
                     </button>
                   </div>
@@ -389,7 +391,7 @@ export default function Settings({ onClose }) {
                       onClick={() => setShowPasswords(!showPasswords)}
                       className="text-xs text-gray-500 hover:text-gray-700 flex items-center gap-1.5"
                     >
-                      {showPasswords ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                      {showPasswords ? <EyeOff aria-hidden="true" className="w-3.5 h-3.5" /> : <Eye aria-hidden="true" className="w-3.5 h-3.5" />}
                       {showPasswords ? 'Hide' : 'Show'} passwords
                     </button>
                     <button
@@ -515,7 +517,7 @@ export default function Settings({ onClose }) {
                     onClick={handleClearData}
                     className="bg-red-50 text-red-600 py-2 px-4 rounded-lg font-semibold text-sm hover:bg-red-100 transition flex items-center gap-2"
                   >
-                    <Trash2 className="w-4 h-4" />
+                    <Trash2 aria-hidden="true" className="w-4 h-4" />
                     Clear All Personal Data
                   </button>
                   <p className="text-xs text-gray-400 mt-2">
@@ -581,7 +583,10 @@ export default function Settings({ onClose }) {
                       ].map(({ value, color, label }) => (
                         <button
                           key={value}
+                          type="button"
                           title={label}
+                          aria-label={label}
+                          aria-pressed={accentColor === value}
                           onClick={() => { setAccentColor(value); saveUserScopedValue('taste-trails-accent', value, profileId) }}
                           style={{ background: color }}
                           className={`w-9 h-9 rounded-full transition-transform ${

@@ -99,14 +99,14 @@ export default function Header({ title, onNotificationsClick, onSearchClick, onS
         <div className="flex items-center">
           <button
             type="button"
-            aria-label="Notifications"
+            aria-label={notificationCount > 0 ? `Notifications, ${notificationCount} new` : 'Notifications'}
             onClick={() => {
               setNotificationCount(0)
               onNotificationsClick()
             }}
             className="relative flex h-11 w-11 items-center justify-center rounded-full text-[var(--ink)]"
           >
-            <Bell className="h-6 w-6" strokeWidth={1.75} />
+            <Bell aria-hidden="true" className="h-6 w-6" strokeWidth={1.75} />
             {notificationCount > 0 && (
               <span className="absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--brand)] px-1 text-[10px] font-bold text-white">
                 {notificationCount > 9 ? '9+' : notificationCount}
@@ -117,6 +117,8 @@ export default function Header({ title, onNotificationsClick, onSearchClick, onS
             <button
               type="button"
               aria-label="Account"
+              aria-expanded={showProfileMenu}
+              aria-haspopup="menu"
               onClick={() => setShowProfileMenu(!showProfileMenu)}
               className="flex h-11 w-11 items-center justify-center"
             >
@@ -144,7 +146,7 @@ export default function Header({ title, onNotificationsClick, onSearchClick, onS
                     }}
                     className="flex min-h-11 w-full items-center gap-3 px-4 text-left text-sm text-[var(--ink)]"
                   >
-                    <Settings className="h-4 w-4" />
+                    <Settings aria-hidden="true" className="h-4 w-4" />
                     Settings
                   </button>
                   <button
@@ -155,7 +157,7 @@ export default function Header({ title, onNotificationsClick, onSearchClick, onS
                     }}
                     className="flex min-h-11 w-full items-center gap-3 px-4 text-left text-sm text-red-700"
                   >
-                    <LogOut className="h-4 w-4" />
+                    <LogOut aria-hidden="true" className="h-4 w-4" />
                     Log out
                   </button>
                 </div>

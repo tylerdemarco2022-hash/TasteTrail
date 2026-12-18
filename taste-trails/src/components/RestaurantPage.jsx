@@ -219,8 +219,8 @@ export default function RestaurantPage({ post, onBack }) {
                     </div>
                     <div className="mt-3 flex items-center gap-2">
                       <button type="button" onClick={() => setRatingDish(item.name)} className="btn btn-primary">Rate</button>
-                      <button type="button" aria-label="Want to try" onClick={() => save('dish', item.name, 'want')} className="flex h-11 w-11 items-center justify-center rounded-full"><Bookmark className="h-5 w-5" /></button>
-                      <button type="button" aria-label="Visited" onClick={() => save('dish', item.name, 'visited')} className="flex h-11 w-11 items-center justify-center rounded-full"><Check className="h-5 w-5" /></button>
+                      <button type="button" aria-label="Want to try" onClick={() => save('dish', item.name, 'want')} className="flex h-11 w-11 items-center justify-center rounded-full"><Bookmark aria-hidden="true" className="h-5 w-5" /></button>
+                      <button type="button" aria-label="Visited" onClick={() => save('dish', item.name, 'visited')} className="flex h-11 w-11 items-center justify-center rounded-full"><Check aria-hidden="true" className="h-5 w-5" /></button>
                     </div>
                   </div>
                 ))}
@@ -229,8 +229,8 @@ export default function RestaurantPage({ post, onBack }) {
           })}
           {(menu?.sourceUrl || menu?.fetchedAt) && (
             <div className="pt-6">
-              <button type="button" aria-label="Menu source" onClick={() => setShowSource((open) => !open)} className="flex h-11 w-11 items-center justify-center rounded-full border border-[var(--line)]">
-                <Info className="h-4 w-4" />
+              <button type="button" aria-label="Menu source" aria-expanded={showSource} onClick={() => setShowSource((open) => !open)} className="flex h-11 w-11 items-center justify-center rounded-full border border-[var(--line)]">
+                <Info aria-hidden="true" className="h-4 w-4" />
               </button>
               {showSource && (
                 <p className="mt-2 text-xs text-[var(--mute)]">

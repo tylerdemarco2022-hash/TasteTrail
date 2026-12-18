@@ -110,7 +110,7 @@ export function Composer({ onClose, onPosted }) {
           <button type="button" className="btn btn-quiet" onClick={onClose}>Close</button>
           <button type="button" className="btn btn-primary" onClick={publish} disabled={busy}>{busy ? 'Posting' : 'Post'}</button>
         </div>
-        <button type="button" className="plate flex h-64 w-full items-center justify-center overflow-hidden" onClick={useCamera}>
+        <button type="button" className="plate flex h-64 w-full items-center justify-center overflow-hidden" onClick={useCamera} aria-label={preview ? 'Change photo' : 'Add photo'}>
           {preview ? <img src={preview} alt="" className="h-full w-full object-cover" /> : <span className="text-sm text-[var(--mute)]">Photo</span>}
         </button>
         <input id="post-photo" type="file" accept="image/*" capture="environment" className="hidden" onChange={(event) => choose(event.target.files?.[0])} />
@@ -250,7 +250,7 @@ export default function PhotoFeed({ onOpenRestaurant, onOpenProfile }) {
               <span className="block text-sm font-semibold">{post.author?.username || post.author?.name}</span>
               {post.demo && <span className="text-xs text-[var(--mute)]">Demo</span>}
             </button>
-            <button type="button" aria-label="Post actions" className="flex h-11 w-11 items-center justify-center" onClick={() => setMenu(post)}><MoreHorizontal className="h-6 w-6" strokeWidth={1.75} /></button>
+            <button type="button" aria-label="Post actions" aria-expanded={menu?.id === post.id} aria-haspopup="menu" className="flex h-11 w-11 items-center justify-center" onClick={() => setMenu(post)}><MoreHorizontal aria-hidden="true" className="h-6 w-6" strokeWidth={1.75} /></button>
           </div>
           <button type="button" className="block w-full" onDoubleClick={() => like(post)} aria-label="Photo">
             <div className={`aspect-[4/5] w-full overflow-hidden ${post.photo ? '' : 'plate'}`}>
@@ -258,9 +258,9 @@ export default function PhotoFeed({ onOpenRestaurant, onOpenProfile }) {
             </div>
           </button>
           <div className="flex items-center px-2 py-1">
-            <button type="button" aria-label={post.liked ? 'Unlike' : 'Like'} className="flex h-11 w-11 items-center justify-center" onClick={() => like(post)}><Heart className={`h-6 w-6 ${post.liked ? 'fill-[var(--brand)] text-[var(--brand)]' : ''}`} strokeWidth={1.75} /></button>
-            <button type="button" aria-label="Comments" className="flex h-11 w-11 items-center justify-center" onClick={() => openComments(post)}><MessageCircle className="h-6 w-6" strokeWidth={1.75} /></button>
-            <button type="button" aria-label="Save" className="flex h-11 w-11 items-center justify-center" onClick={() => act(post, 'save')}><Bookmark className={`h-6 w-6 ${post.saved ? 'fill-current' : ''}`} strokeWidth={1.75} /></button>
+            <button type="button" aria-label={post.liked ? 'Unlike post' : 'Like post'} aria-pressed={!!post.liked} className="flex h-11 w-11 items-center justify-center" onClick={() => like(post)}><Heart aria-hidden="true" className={`h-6 w-6 ${post.liked ? 'fill-[var(--brand)] text-[var(--brand)]' : ''}`} strokeWidth={1.75} /></button>
+            <button type="button" aria-label="Comments" className="flex h-11 w-11 items-center justify-center" onClick={() => openComments(post)}><MessageCircle aria-hidden="true" className="h-6 w-6" strokeWidth={1.75} /></button>
+            <button type="button" aria-label={post.saved ? 'Unsave post' : 'Save post'} aria-pressed={!!post.saved} className="flex h-11 w-11 items-center justify-center" onClick={() => act(post, 'save')}><Bookmark aria-hidden="true" className={`h-6 w-6 ${post.saved ? 'fill-current' : ''}`} strokeWidth={1.75} /></button>
             <span className="ml-auto text-sm">{post.likeCount}</span>
           </div>
           <div className="space-y-2 px-4 pb-4 text-sm">

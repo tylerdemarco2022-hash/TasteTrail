@@ -229,7 +229,7 @@ export default function Profile({ userPosts = [], onEditPost, onDeletePost, onOp
           className="btn btn-quiet inline-flex items-center gap-2"
           title={isPrivate ? 'Account is private. Only followers can see your posts.' : 'Account is public. Anyone can see your posts.'}
         >
-          {isPrivate ? <Lock className="h-4 w-4" /> : <Unlock className="h-4 w-4" />}
+          {isPrivate ? <Lock aria-hidden="true" className="h-4 w-4" /> : <Unlock aria-hidden="true" className="h-4 w-4" />}
           {updatingPrivacy ? 'Updating' : isPrivate ? 'Private' : 'Public'}
         </button>
       </div>
@@ -272,10 +272,14 @@ export default function Profile({ userPosts = [], onEditPost, onDeletePost, onOp
                   </div>
                   <div className="relative">
                     <button
+                      type="button"
+                      aria-label="Post actions"
+                      aria-expanded={menuOpen === post.id}
+                      aria-haspopup="menu"
                       onClick={() => setMenuOpen(menuOpen === post.id ? null : post.id)}
                       className="p-2 hover:bg-gray-100 rounded-full text-gray-600"
                     >
-                      ⋯
+                      <span aria-hidden="true">⋯</span>
                     </button>
                     {menuOpen === post.id && (
                       <div className="absolute right-0 mt-2 w-28 bg-white border rounded-lg shadow-lg z-10">
@@ -314,10 +318,14 @@ export default function Profile({ userPosts = [], onEditPost, onDeletePost, onOp
                     )}
                     <div className="absolute top-2 right-2">
                       <button
+                        type="button"
+                        aria-label="Rating actions"
+                        aria-expanded={menuOpen === g.entryId}
+                        aria-haspopup="menu"
                         onClick={() => setMenuOpen(menuOpen === g.entryId ? null : g.entryId)}
                         className="p-3 hover:bg-black hover:bg-opacity-30 rounded-full text-white text-2xl"
                       >
-                        ⋯
+                        <span aria-hidden="true">⋯</span>
                       </button>
                       {menuOpen === g.entryId && (
                         <div className="absolute right-0 mt-2 w-28 bg-white border rounded-lg shadow-lg z-10">

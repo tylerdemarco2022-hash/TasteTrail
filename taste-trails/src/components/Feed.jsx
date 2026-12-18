@@ -556,8 +556,8 @@ if (typeof window !== 'undefined' && window.DEV_SEED && restaurants && restauran
       )}
       
       <div className="flex justify-end items-center mb-2">
-        <button onClick={getAIRecommendation} className="w-12 h-12 bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-full font-semibold shadow-lg hover:shadow-xl hover:scale-110 transition-all flex items-center justify-center text-2xl">
-          ✨
+        <button type="button" onClick={getAIRecommendation} aria-label="Suggest a restaurant" className="w-12 h-12 bg-gradient-to-r from-purple-500 to-pink-500 text-white rounded-full font-semibold shadow-lg hover:shadow-xl hover:scale-110 transition-all flex items-center justify-center text-2xl">
+          <span aria-hidden="true">✨</span>
         </button>
       </div>
 

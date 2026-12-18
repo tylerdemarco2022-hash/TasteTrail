@@ -169,7 +169,7 @@ export default function Signup({ onSignup, onSwitchToLogin }) {
                 </>
               ) : (
                 <>
-                  <UserPlus className="w-5 h-5" />
+                  <UserPlus aria-hidden="true" className="w-5 h-5" />
                   Sign Up
                 </>
               )}
