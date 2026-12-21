@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { API_BASE_URL } from '../config/api'
+import { PlacePhoto } from './RestaurantCard'
 
 export default function PostGrid({ userId }) {
   const [posts, setPosts] = useState([])
@@ -15,9 +16,10 @@ export default function PostGrid({ userId }) {
     <div className="grid grid-cols-3 gap-1">
       {posts.map((post) => (
         <div key={post.id} className="aspect-square overflow-hidden bg-[var(--surface)]">
-          {post.thumb || post.photo
-            ? <img src={(post.thumb || post.photo).startsWith('/') ? `${API_BASE_URL}${post.thumb || post.photo}` : (post.thumb || post.photo)} alt="" className="h-full w-full object-cover" />
-            : <div className="plate h-full w-full" />}
+          <PlacePhoto
+            src={post.thumb || post.photo ? ((post.thumb || post.photo).startsWith('/') ? `${API_BASE_URL}${post.thumb || post.photo}` : (post.thumb || post.photo)) : null}
+            className="h-full w-full"
+          />
         </div>
       ))}
     </div>

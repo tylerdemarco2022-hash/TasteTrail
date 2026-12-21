@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Heart, MessageCircle, Bookmark, MoreHorizontal } from 'lucide-react'
 import { API_BASE_URL } from '../config/api'
 import { feedViewState } from '../services/feedState'
+import { PlacePhoto } from './RestaurantCard'
 
 function headers() {
   const token = localStorage.getItem('access_token')
@@ -243,7 +244,7 @@ export default function PhotoFeed({ onOpenRestaurant, onOpenProfile }) {
           ))}
         </div>
       )}
-      {posts.map((post) => (
+      {posts.map((post, index) => (
         <article key={post.id} className="surface overflow-hidden">
           <div className="flex items-center justify-between px-4 py-3">
             <button type="button" className="text-left" onClick={() => onOpenProfile?.(post.author)}>
@@ -253,9 +254,11 @@ export default function PhotoFeed({ onOpenRestaurant, onOpenProfile }) {
             <button type="button" aria-label="Post actions" aria-expanded={menu?.id === post.id} aria-haspopup="menu" className="flex h-11 w-11 items-center justify-center" onClick={() => setMenu(post)}><MoreHorizontal aria-hidden="true" className="h-6 w-6" strokeWidth={1.75} /></button>
           </div>
           <button type="button" className="block w-full" onDoubleClick={() => like(post)} aria-label="Photo">
-            <div className={`aspect-[4/5] w-full overflow-hidden ${post.photo ? '' : 'plate'}`}>
-              {post.photo ? <img src={post.photo.startsWith('/') ? `${API_BASE_URL}${post.photo}` : post.photo} alt="" loading="lazy" className="h-full w-full object-cover" /> : null}
-            </div>
+            <PlacePhoto
+              src={post.photo ? (post.photo.startsWith('/') ? `${API_BASE_URL}${post.photo}` : post.photo) : null}
+              className="aspect-[4/5] w-full"
+              eager={index === 0}
+            />
           </button>
           <div className="flex items-center px-2 py-1">
             <button type="button" aria-label={post.liked ? 'Unlike post' : 'Like post'} aria-pressed={!!post.liked} className="flex h-11 w-11 items-center justify-center" onClick={() => like(post)}><Heart aria-hidden="true" className={`h-6 w-6 ${post.liked ? 'fill-[var(--brand)] text-[var(--brand)]' : ''}`} strokeWidth={1.75} /></button>

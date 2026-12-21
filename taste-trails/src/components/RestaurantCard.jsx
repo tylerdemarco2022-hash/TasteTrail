@@ -1,12 +1,13 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { cuisineLabel } from '../services/cuisineLabel'
 
-export function PlacePhoto({ src, attribution, className = '' }) {
+export function PlacePhoto({ src, attribution, className = '', alt = '', eager = false }) {
   const [failed, setFailed] = useState(false)
+  useEffect(() => { setFailed(false) }, [src])
   const show = Boolean(src) && !failed
   return (
-    <div className={`relative overflow-hidden ${className} ${show ? '' : 'plate'}`}>
-      {show ? <img src={src} alt="" loading="lazy" className="h-full w-full object-cover" onError={() => setFailed(true)} /> : null}
+    <div className={`relative overflow-hidden ${className} ${show ? '' : 'plate'}`} data-photo={show ? 'image' : 'fallback'}>
+      {show ? <img src={src} alt={alt} loading={eager ? 'eager' : 'lazy'} decoding="async" className="h-full w-full object-cover" onError={() => setFailed(true)} /> : null}
       {show && attribution ? <p className="sr-only">{attribution}</p> : null}
     </div>
   )

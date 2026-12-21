@@ -107,7 +107,7 @@ export default function RestaurantPage({ post, onBack }) {
   return (
     <div className="min-h-screen bg-[var(--paper)] pb-10 text-[var(--ink)]">
       <div className="relative h-52">
-        <PlacePhoto src={post?.image} attribution={post?.photoAttribution} className="h-52" />
+        <PlacePhoto src={post?.image} attribution={post?.photoAttribution} className="h-52" eager />
         <button type="button" onClick={onBack} className="btn btn-quiet absolute left-4 top-[max(0.75rem,env(safe-area-inset-top))]">Back</button>
       </div>
       <div className="mx-auto max-w-lg px-5 py-6">
@@ -252,7 +252,7 @@ export default function RestaurantPage({ post, onBack }) {
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-2">
-              {photos.map((photo) => <img key={photo.src} src={photo.src} alt={photo.label || ''} className="h-36 w-full object-cover rounded-xl" />)}
+              {photos.map((photo) => <PlacePhoto key={photo.src} src={photo.src} alt={photo.label || ''} className="h-36 w-full rounded-xl" />)}
             </div>
           )}
         </section>

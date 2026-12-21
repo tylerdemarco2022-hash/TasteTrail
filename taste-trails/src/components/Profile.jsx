@@ -7,6 +7,7 @@ import EditRatingModal from './EditRatingModal'
 import EditBioModal from './EditBioModal'
 import RatingFolders from './RatingFolders'
 import PostGrid from './PostGrid'
+import { PlacePhoto } from './RestaurantCard'
 import { API_BASE_URL } from '../config/api'
 import {
   getActiveProfileId,
@@ -264,7 +265,7 @@ export default function Profile({ userPosts = [], onEditPost, onDeletePost, onOp
             userPosts.map((post) => (
               <div key={post.id} className="relative py-3">
                 <div className="flex gap-3 p-3">
-                  <img src={post.image} alt={post.dish} className="w-24 h-24 object-cover rounded" />
+                  <PlacePhoto src={post.image} alt={post.dish || ''} className="h-24 w-24 shrink-0 rounded" />
                   <div className="flex-1">
                     <div className="font-semibold">{post.restaurant}</div>
                     <div className="text-sm text-gray-600">{post.dish}</div>
@@ -312,7 +313,7 @@ export default function Profile({ userPosts = [], onEditPost, onDeletePost, onOp
                 <div key={g.entryId} className="relative flex flex-col">
                   <div className="relative flex h-40 items-center justify-center overflow-hidden rounded-2xl bg-[var(--brand-soft)] text-3xl font-semibold text-[var(--brand)]">
                     {g.image ? (
-                      <img src={g.image} alt={g.dish} className="w-full h-full object-cover" />
+                      <PlacePhoto src={g.image} alt={g.dish || ''} className="h-full w-full" />
                     ) : (
                       g.dish?.charAt(0)?.toUpperCase() || '🍴'
                     )}
