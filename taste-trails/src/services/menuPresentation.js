@@ -1,17 +1,57 @@
 import { applyMenuCategories, STANDARD_CATEGORIES } from './menuCategories.js'
 
+const KEEP_UPPER = new Set(['BBQ', 'BLT', 'NY', 'IPA', 'PB&J', 'GF', 'V', 'VG', 'MAC', 'USDA', 'WAGYU'])
+
+export function cleanMenuText(value) {
+  return String(value || '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/(?:\s*[.\-–—…·]){2,}$/g, '')
+    .trim()
+}
+
+function titleToken(token) {
+  const whole = token.match(/^([^\p{L}\p{N}]*)(.*?)([^\p{L}\p{N}]*)$/u)
+  if (whole && KEEP_UPPER.has(whole[2].toUpperCase())) return `${whole[1]}${whole[2].toUpperCase()}${whole[3]}`
+  return token.split(/([&-])/).map((part) => {
+    if (!part || part === '&' || part === '-') return part
+    const match = part.match(/^([^\p{L}\p{N}]*)([\p{L}\p{N}][\p{L}\p{N}'’]*)(.*)$/u)
+    if (!match) return part
+    const core = match[2]
+    if (KEEP_UPPER.has(core.toUpperCase())) return `${match[1]}${core.toUpperCase()}${match[3]}`
+    const lower = core.toLowerCase()
+    return `${match[1]}${lower.charAt(0).toUpperCase()}${lower.slice(1)}${match[3]}`
+  }).join('')
+}
+
+export function menuTitle(value) {
+  const cleaned = cleanMenuText(value)
+  const letters = cleaned.replace(/[^\p{L}]/gu, '')
+  if (!letters || letters !== letters.toUpperCase()) return cleaned
+  return cleaned.split(/(\s+|\/)/).map((part) => (/^\s+$/.test(part) || part === '/' ? part : titleToken(part))).join('')
+}
+
+function formatAmount(amount) {
+  const cents = Math.round(amount * 100)
+  if (cents % 100 === 0) return `$${cents / 100}`
+  return `$${(cents / 100).toFixed(2)}`
+}
+
 export function formatPublishedPrice(price) {
   if (price == null || price === '') return null
   if (typeof price === 'string') {
-    const trimmed = price.trim()
+    const trimmed = cleanMenuText(price)
     if (!trimmed || /^\$?0(?:\.0+)?$/.test(trimmed)) return null
-    const amount = Number(trimmed.replace(/[^0-9.]/g, ''))
-    if (!/^\$?\d/.test(trimmed) || !Number.isFinite(amount) || amount <= 0 || amount > 5000) return null
-    return `$${amount.toFixed(2)}`
+    if (!/\d/.test(trimmed)) return trimmed
+    const match = trimmed.match(/^\$?\s*(\d+)(?:\.(\d{1,2}))?$/)
+    if (!match) return trimmed
+    const amount = Number(`${match[1]}.${match[2] || '0'}`)
+    if (!Number.isFinite(amount) || amount <= 0 || amount > 5000) return null
+    return formatAmount(amount)
   }
   const amount = Number(price)
   if (!Number.isFinite(amount) || amount <= 0 || amount > 5000) return null
-  return `$${amount.toFixed(2)}`
+  return formatAmount(amount)
 }
 
 export function priceLevelFromPrices(prices) {

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Bookmark, Check, Info } from 'lucide-react'
 import { API_BASE_URL } from '../config/api'
-import { formatPublishedPrice } from '../services/menuPresentation'
+import { cleanMenuText, formatPublishedPrice, menuTitle } from '../services/menuPresentation'
 import { isOfflineError } from '../services/feedState'
 import { menuLoadState } from '../services/menuLoadState'
 import { cuisineLabel } from '../services/cuisineLabel'
@@ -169,7 +169,7 @@ export default function RestaurantPage({ post, onBack }) {
           {(menu?.worthOrdering || []).length > 0 && !query && (
             <div className="space-y-2">
               {menu.worthOrdering.map((item) => (
-                <p key={item.name} className="flex justify-between text-sm"><span>{item.name}</span><span title="Weighted score. People who use the whole scale count more.">{Number(item.community.score).toFixed(1)} · {item.community.count}</span></p>
+                <p key={item.name} className="flex justify-between text-sm"><span>{menuTitle(item.name)}</span><span title="Weighted score. People who use the whole scale count more.">{Number(item.community.score).toFixed(1)} · {item.community.count}</span></p>
               ))}
             </div>
           )}
@@ -185,7 +185,7 @@ export default function RestaurantPage({ post, onBack }) {
                   }}
                   className="chip shrink-0"
                 >
-                  {section.name}
+                  {menuTitle(section.name)}
                 </button>
               ))}
             </div>
@@ -195,17 +195,17 @@ export default function RestaurantPage({ post, onBack }) {
             return (
               <div key={section.name} id={`menu-section-${section.name}`} className="scroll-mt-24">
                 <button type="button" className="flex min-h-11 w-full items-baseline justify-between text-left text-lg font-semibold" aria-expanded={!!open} onClick={() => setOpenSections((current) => ({ ...current, [section.name]: !current[section.name] }))}>
-                  <span>{section.name}</span>
+                  <span>{menuTitle(section.name)}</span>
                   <span className="meta">{section.items.length}</span>
                 </button>
                 {open && section.items.map((item) => (
                   <div key={item.name} data-dish={item.name} className="py-4">
                     <div className="flex items-baseline justify-between gap-4">
                       <div className="min-w-0">
-                        <div className="font-semibold text-[var(--ink)]">{item.name}</div>
-                        {item.description && (
+                        <div className="font-semibold text-[var(--ink)]">{menuTitle(item.name)}</div>
+                        {cleanMenuText(item.description) && (
                           <button type="button" className={`meta mt-1 text-left ${expanded[item.name] ? '' : 'line-clamp-1'}`} aria-expanded={!!expanded[item.name]} onClick={() => setExpanded((current) => ({ ...current, [item.name]: !current[item.name] }))}>
-                            {item.description}
+                            {cleanMenuText(item.description)}
                           </button>
                         )}
                         {Array.isArray(item.dietaryLabels) && item.dietaryLabels.length > 0 && (

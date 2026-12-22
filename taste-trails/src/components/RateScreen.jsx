@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { API_BASE_URL } from '../config/api'
 import DishRatingSheet from './DishRatingSheet'
-import { formatPublishedPrice } from '../services/menuPresentation'
+import { formatPublishedPrice, menuTitle } from '../services/menuPresentation'
 
 export default function RateScreen() {
   const [query, setQuery] = useState('')
@@ -57,7 +57,7 @@ export default function RateScreen() {
               className="surface flex min-h-16 w-full items-center justify-between px-4 py-3 text-left"
             >
               <span>
-                <span className="block font-semibold">{item.name}</span>
+                <span className="block font-semibold">{menuTitle(item.name)}</span>
                 <span className="text-sm text-[var(--mute)]">{restaurant}</span>
               </span>
               <span className="text-sm font-semibold">{item.priceLabel || formatPublishedPrice(item.price) || 'Price not listed'}</span>

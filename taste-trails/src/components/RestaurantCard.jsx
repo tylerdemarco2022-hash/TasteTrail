@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { cuisineLabel } from '../services/cuisineLabel'
+import { menuTitle } from '../services/menuPresentation'
 
 export function PlacePhoto({ src, attribution, className = '', alt = '', eager = false }) {
   const [failed, setFailed] = useState(false)
@@ -44,7 +45,7 @@ export function DishResult({ dish, onOpen }) {
   return (
     <button type="button" onClick={() => onOpen?.(dish)} className="flex min-h-16 w-full items-center justify-between gap-4 py-3 text-left">
       <span className="min-w-0">
-        <span className="block truncate font-semibold">{dish.name}</span>
+        <span className="block truncate font-semibold">{menuTitle(dish.name)}</span>
         <span className="block truncate text-sm text-[var(--mute)]">{dish.restaurant?.name || dish.restaurant}</span>
       </span>
       <span className="shrink-0 text-right">
