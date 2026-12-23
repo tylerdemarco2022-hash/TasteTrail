@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Bookmark, Check, Info } from 'lucide-react'
+import { Bookmark, Check, Info, X } from 'lucide-react'
 import { API_BASE_URL } from '../config/api'
 import { cleanMenuText, formatPublishedPrice, menuTitle } from '../services/menuPresentation'
 import { isOfflineError } from '../services/feedState'
 import { menuLoadState } from '../services/menuLoadState'
+import { menuMatchState } from '../services/searchMatch'
 import { cuisineLabel } from '../services/cuisineLabel'
 import DishRatingSheet from './DishRatingSheet'
 import { PlacePhoto } from './RestaurantCard'
@@ -149,7 +150,14 @@ export default function RestaurantPage({ post, onBack }) {
       {tab === 'Menu' && (
         <section className="mx-auto max-w-lg space-y-6 px-5 py-6">
           <label className="sr-only" htmlFor="menu-search">Search this menu</label>
-          <input id="menu-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search" className="field" />
+          <div className="relative">
+            <input id="menu-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search" className={`field ${query ? 'pr-11' : ''}`} />
+            {query && (
+              <button type="button" aria-label="Clear search" onClick={() => setQuery('')} className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center text-[var(--mute)]">
+                <X aria-hidden="true" className="h-5 w-5" />
+              </button>
+            )}
+          </div>
           {menuLoadState({ loading, failed, sectionCount: menu?.sections?.length || 0 }) === 'loading' && <div className="skeleton h-24" />}
           {menuLoadState({ loading, failed, sectionCount: menu?.sections?.length || 0 }) === 'error' && (
             <div className="space-y-3">
@@ -164,6 +172,16 @@ export default function RestaurantPage({ post, onBack }) {
             <div className="space-y-3">
               <p className="meta">Menu not online.</p>
               {website && <a className="btn btn-primary inline-flex items-center" href={website} target="_blank" rel="noreferrer">Website</a>}
+            </div>
+          )}
+          {menuMatchState({
+            loadState: menuLoadState({ loading, failed, unavailable: menu?.source === 'unavailable', sectionCount: menu?.sections?.length || 0 }),
+            query,
+            matchCount: sections.reduce((count, section) => count + section.items.length, 0)
+          }) === 'no-match' && (
+            <div className="space-y-3">
+              <p className="meta">No matching dishes.</p>
+              <button type="button" className="btn btn-quiet" onClick={() => setQuery('')}>Clear search</button>
             </div>
           )}
           {(menu?.worthOrdering || []).length > 0 && !query && (

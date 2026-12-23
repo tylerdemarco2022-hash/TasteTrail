@@ -5,6 +5,8 @@ import { pickFeatured } from '../services/featuredRestaurant'
 import { discoverSearch } from '../services/discoverQuery'
 import { cuisineLabel } from '../services/cuisineLabel'
 import { feedViewState, isOfflineError } from '../services/feedState'
+import { discoverMatchState } from '../services/searchMatch'
+import { X } from 'lucide-react'
 
 const MARKETS = [
   { label: 'Charlotte', q: 'Charlotte, NC' },
@@ -111,6 +113,7 @@ export default function Home({ onOpen }) {
   const nearbyNames = new Set(visible.map((place) => String(place.name || '').toLowerCase()))
   const dishHits = scores.filter((row) => !nearbyNames.size || nearbyNames.has(String(row.restaurant || '').toLowerCase())).slice(0, 5)
   const featured = pickFeatured(visible, restaurantScores)
+  const matchState = discoverMatchState({ loading, failed, placeCount: places.length, visibleCount: visible.length, cuisine, finding })
 
   function openPlace(place) {
     onOpen?.({
@@ -149,7 +152,14 @@ export default function Home({ onOpen }) {
       )}
       <form className="flex gap-2" onSubmit={(event) => { event.preventDefault(); if (query.trim()) { setPlaceLabel(''); load(new URLSearchParams({ q: query, radius: '3' })) } }}>
         <label className="sr-only" htmlFor="city-search">City or ZIP</label>
-        <input id="city-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="City or ZIP" className="field" />
+        <div className="relative min-w-0 flex-1">
+          <input id="city-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="City or ZIP" className={`field ${query ? 'pr-11' : ''}`} />
+          {query && (
+            <button type="button" aria-label="Clear search" onClick={() => setQuery('')} className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center text-[var(--mute)]">
+              <X aria-hidden="true" className="h-5 w-5" />
+            </button>
+          )}
+        </div>
         <button type="submit" className="btn btn-primary" aria-label="Search">Go</button>
       </form>
       <div className="flex gap-2 overflow-x-auto">
@@ -189,7 +199,13 @@ export default function Home({ onOpen }) {
         </div>
       )}
       {loading && <div className="space-y-6"><div className="skeleton h-64" /><div className="skeleton h-64" /></div>}
-      {feedViewState({ loading, failed, postCount: places.length }) === 'empty' && !finding && <p className="meta">No restaurants.</p>}
+      {matchState === 'empty' && <p className="meta">No restaurants.</p>}
+      {matchState === 'no-match' && (
+        <div className="space-y-3">
+          <p className="meta">No matching restaurants.</p>
+          <button type="button" className="btn btn-quiet" onClick={() => setCuisine('')}>Clear filters</button>
+        </div>
+      )}
       <div className="space-y-8">
         {visible.map((place) => <RestaurantCard key={place.id || place.name} place={place} onOpen={openPlace} />)}
       </div>
