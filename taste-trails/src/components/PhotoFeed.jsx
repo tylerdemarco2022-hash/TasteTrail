@@ -134,7 +134,7 @@ export function Composer({ onClose, onPosted }) {
   )
 }
 
-export default function PhotoFeed({ onOpenRestaurant, onOpenProfile }) {
+export default function PhotoFeed({ onOpenRestaurant, onOpenProfile, embedded = false }) {
   const [posts, setPosts] = useState([])
   const [cursor, setCursor] = useState(null)
   const [suggestions, setSuggestions] = useState([])
@@ -233,7 +233,7 @@ export default function PhotoFeed({ onOpenRestaurant, onOpenProfile }) {
 
   return (
     <main
-      className="screen space-y-8"
+      className={embedded ? 'space-y-8' : 'screen space-y-8'}
       onTouchStart={(event) => { event.currentTarget.dataset.y = String(event.touches[0].clientY) }}
       onTouchMove={(event) => {
         const start = Number(event.currentTarget.dataset.y || 0)

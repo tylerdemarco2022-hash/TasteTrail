@@ -7,6 +7,7 @@ import { cuisineLabel } from '../services/cuisineLabel'
 import { feedViewState, isOfflineError } from '../services/feedState'
 import { discoverMatchState } from '../services/searchMatch'
 import { X } from 'lucide-react'
+import { testPhotoFor } from '../services/testPhoto'
 
 const MARKETS = [
   { label: 'Charlotte', q: 'Charlotte, NC' },
@@ -142,7 +143,7 @@ export default function Home({ onOpen }) {
       <h1 className="title">Discover food worth remembering.</h1>
       {featured && (
         <button type="button" onClick={() => openPlace(featured)} className="surface block w-full overflow-hidden text-left" aria-label={`Featured restaurant ${featured.name}`}>
-          <PlacePhoto src={featured.image} attribution={featured.photoAttribution} className="aspect-[3/2] w-full" eager />
+          <PlacePhoto src={featured.image} attribution={featured.photoAttribution} className="aspect-[3/2] w-full" eager testPhoto={testPhotoFor(`${featured.cuisine || ''} ${featured.name || ''}`)} />
           <div className="space-y-2 px-4 py-4">
             <h2 className="text-2xl font-semibold">{featured.name}</h2>
             <p className="meta">{[cuisineLabel(featured.cuisine), featured.distanceMiles != null ? `${Number(featured.distanceMiles).toFixed(1)} mi` : null].filter(Boolean).join(' · ')}</p>

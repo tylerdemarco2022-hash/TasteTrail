@@ -1,15 +1,20 @@
 import { useEffect, useState } from 'react'
 import { cuisineLabel } from '../services/cuisineLabel'
 import { menuTitle } from '../services/menuPresentation'
+import { testPhotoFor } from '../services/testPhoto'
 
-export function PlacePhoto({ src, attribution, className = '', alt = '', eager = false }) {
+export function PlacePhoto({ src, attribution, className = '', alt = '', eager = false, testPhoto = '' }) {
   const [failed, setFailed] = useState(false)
-  useEffect(() => { setFailed(false) }, [src])
-  const show = Boolean(src) && !failed
+  const [testFailed, setTestFailed] = useState(false)
+  useEffect(() => { setFailed(false); setTestFailed(false) }, [src, testPhoto])
+  const showReal = Boolean(src) && !failed
+  const showTest = !showReal && Boolean(testPhoto) && !testFailed
   return (
-    <div className={`relative overflow-hidden ${className} ${show ? '' : 'plate'}`} data-photo={show ? 'image' : 'fallback'}>
-      {show ? <img src={src} alt={alt} loading={eager ? 'eager' : 'lazy'} decoding="async" className="h-full w-full object-cover" onError={() => setFailed(true)} /> : null}
-      {show && attribution ? <p className="sr-only">{attribution}</p> : null}
+    <div className={`relative overflow-hidden ${className} ${showReal || showTest ? '' : 'plate'}`} data-photo={showReal ? 'image' : showTest ? 'test' : 'fallback'}>
+      {showReal ? <img src={src} alt={alt} loading={eager ? 'eager' : 'lazy'} decoding="async" className="h-full w-full object-cover" onError={() => setFailed(true)} /> : null}
+      {showTest ? <img src={testPhoto} alt="" loading={eager ? 'eager' : 'lazy'} decoding="async" className="h-full w-full object-cover" onError={() => setTestFailed(true)} /> : null}
+      {showTest ? <span className="absolute bottom-2 left-2 rounded-full bg-black/70 px-2 py-1 text-[10px] font-semibold tracking-wide text-white">TEST PHOTO</span> : null}
+      {showReal && attribution ? <p className="sr-only">{attribution}</p> : null}
     </div>
   )
 }
@@ -27,7 +32,7 @@ export default function RestaurantCard({ place, onOpen }) {
         className="block w-full text-left"
         aria-label={`${place.name}${meta ? `, ${meta}` : ''}${hasRating ? `, ${rating.toFixed(1)}` : ', no rating'}${place.menuStatus === 'unavailable' ? ', menu not available online' : ''}`}
       >
-        <PlacePhoto src={place.image} attribution={place.photoAttribution} className="aspect-[3/2] w-full" />
+        <PlacePhoto src={place.image} attribution={place.photoAttribution} className="aspect-[3/2] w-full" testPhoto={testPhotoFor(`${place.cuisine || ''} ${place.name || ''}`)} />
         <div className="flex items-baseline justify-between gap-4 px-4 py-4">
           <span className="min-w-0">
             <span className="block truncate text-lg font-semibold text-[var(--ink)]">{place.name}</span>

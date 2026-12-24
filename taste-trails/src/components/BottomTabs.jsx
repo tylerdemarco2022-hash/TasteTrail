@@ -1,17 +1,15 @@
-import { Compass, Home, Plus, Search, UserRound } from 'lucide-react'
+import { Compass, Plus, UserRound } from 'lucide-react'
 
 const TABS = [
-  { id: 'feed', label: 'Feed', icon: Home },
-  { id: 'discover', label: 'Discover', icon: Compass },
+  { id: 'explore', label: 'Explore', icon: Compass },
   { id: 'post', label: 'Post', icon: Plus },
-  { id: 'search', label: 'Search', icon: Search },
   { id: 'profile', label: 'Profile', icon: UserRound }
 ]
 
 export default function BottomTabs({ active, onTabClick }) {
   return (
     <nav
-      className="fixed inset-x-0 bottom-0 z-40 bg-[var(--paper)]/95 backdrop-blur"
+      className="fixed inset-x-0 bottom-0 z-[70] bg-[var(--paper)]/95 backdrop-blur"
       style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
       aria-label="Main"
     >

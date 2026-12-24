@@ -6,6 +6,7 @@ import { isOfflineError } from '../services/feedState'
 import { menuLoadState } from '../services/menuLoadState'
 import { menuMatchState } from '../services/searchMatch'
 import { cuisineLabel } from '../services/cuisineLabel'
+import { testPhotoFor } from '../services/testPhoto'
 import DishRatingSheet from './DishRatingSheet'
 import { PlacePhoto } from './RestaurantCard'
 
@@ -106,9 +107,9 @@ export default function RestaurantPage({ post, onBack }) {
   }
 
   return (
-    <div className="min-h-screen bg-[var(--paper)] pb-10 text-[var(--ink)]">
+    <div className="min-h-screen bg-[var(--paper)] pb-[calc(7.5rem+env(safe-area-inset-bottom))] text-[var(--ink)]">
       <div className="relative h-52">
-        <PlacePhoto src={post?.image} attribution={post?.photoAttribution} className="h-52" eager />
+        <PlacePhoto src={post?.image} attribution={post?.photoAttribution} className="h-52" eager testPhoto={testPhotoFor(`${post?.cuisine || ''} ${name}`)} />
         <button type="button" onClick={onBack} className="btn btn-quiet absolute left-4 top-[max(0.75rem,env(safe-area-inset-top))]">Back</button>
       </div>
       <div className="mx-auto max-w-lg px-5 py-6">

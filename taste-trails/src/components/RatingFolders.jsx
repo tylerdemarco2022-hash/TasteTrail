@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { API_BASE_URL } from '../config/api'
 import { PlacePhoto } from './RestaurantCard'
+import { testPhotoFor } from '../services/testPhoto'
 
 function authHeaders() {
   const token = localStorage.getItem('access_token')
@@ -111,7 +112,7 @@ export default function RatingFolders({ userId, own = false, onOpenDish }) {
       <div className="grid grid-cols-2 gap-4">
         {folders.map((folder) => (
           <button key={folder.restaurant} type="button" className="surface overflow-hidden text-left" onClick={() => openFolder(folder)} aria-label={`${folder.restaurant}, ${folder.count} ratings, average ${Number(folder.average).toFixed(1)}`}>
-            <PlacePhoto src={photoSrc(folder.photo)} attribution={folder.photo?.source === 'google' || folder.photo?.source === 'wikimedia' ? folder.photo.attribution : null} className="h-28 w-full" />
+            <PlacePhoto src={photoSrc(folder.photo)} attribution={folder.photo?.source === 'google' || folder.photo?.source === 'wikimedia' ? folder.photo.attribution : null} className="h-28 w-full" testPhoto={testPhotoFor(folder.restaurant)} />
             <span className="block px-3 py-3">
               <span className="block truncate font-semibold">{folder.restaurant}</span>
               <span className="text-sm text-[var(--mute)]">{folder.count} · {Number(folder.average).toFixed(1)}</span>

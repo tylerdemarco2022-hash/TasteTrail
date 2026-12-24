@@ -2,8 +2,8 @@ import React, { createContext, useEffect, useMemo, useState } from 'react'
 import { useAuth } from './context/AuthContext'
 import Header from './components/Header'
 import BottomTabs from './components/BottomTabs'
-import Home from './components/Home'
-import PhotoFeed, { Composer } from './components/PhotoFeed'
+import Explore from './components/Explore'
+import { Composer } from './components/PhotoFeed'
 import ActivityList from './components/ActivityList'
 import CommunityFeed from './components/CommunityFeed'
 import Groups from './components/Groups'
@@ -13,7 +13,6 @@ import Login from './components/Login'
 import Signup from './components/Signup'
 import Notifications from './components/Notifications'
 import Settings from './components/Settings'
-import UserSearch from './components/UserSearch'
 import RateScreen from './components/RateScreen'
 import Onboarding from './components/Onboarding'
 import UserProfile from './components/UserProfile'
@@ -49,7 +48,7 @@ function App() {
   const [showIntro, setShowIntro] = useState(() => {
     try { return localStorage.getItem('tastetrails-intro-seen') !== '1' } catch { return false }
   })
-  const [activeTab, setActiveTab] = useState('restaurants')
+  const [activeTab, setActiveTab] = useState('explore')
   const [menuPost, setMenuPost] = useState(null)
   const [showNotifications, setShowNotifications] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
@@ -226,25 +225,13 @@ function App() {
 
     const [composing, setComposing] = useState(false)
     const tabFromPath = (path) => {
-      if (path.startsWith('/discover')) return 'discover'
-      if (path.startsWith('/search')) return 'search'
       if (path.startsWith('/profile')) return 'profile'
-      if (path.startsWith('/rate') || path.startsWith('/community') || path.startsWith('/groups')) return 'feed'
-      return 'feed'
+      return 'explore'
     }
 
     const pathFromTab = (tab) => {
-      switch (tab) {
-        case 'discover':
-          return '/discover'
-        case 'search':
-          return '/search'
-        case 'profile':
-          return '/profile'
-        case 'feed':
-        default:
-          return '/'
-      }
+      if (tab === 'profile') return '/profile'
+      return '/'
     }
 
     useEffect(() => {
@@ -270,7 +257,7 @@ function App() {
 
     const closeMenu = () => {
       setMenuPost(null)
-      navigate('/discover')
+      navigate('/')
     }
 
     const detail = location.pathname.startsWith('/menu')
@@ -282,16 +269,16 @@ function App() {
             <Header
               title="TasteTrails"
               onNotificationsClick={() => setShowNotifications(true)}
-              onSearchClick={() => navigate('/search')}
+              onSearchClick={() => navigate('/')}
               onSettingsClick={() => setShowSettings(true)}
             />
           )}
 
           <main className="flex-1">
             <Routes>
-              <Route path="/" element={<PhotoFeed onOpenRestaurant={openMenu} onOpenProfile={handleOpenProfile} />} />
-              <Route path="/discover" element={<Home onOpen={openMenu} />} />
-              <Route path="/search" element={<UserSearch onFollowChange={() => {}} onOpenProfile={handleOpenProfile} onOpenMenu={openMenu} />} />
+              <Route path="/" element={<Explore onOpen={openMenu} onOpenProfile={handleOpenProfile} />} />
+              <Route path="/discover" element={<Explore onOpen={openMenu} onOpenProfile={handleOpenProfile} />} />
+              <Route path="/search" element={<Explore onOpen={openMenu} onOpenProfile={handleOpenProfile} />} />
               <Route path="/rate" element={<RateScreen />} />
               <Route path="/community" element={<CommunityFeed posts={communityPosts} onAddComment={handleAddComment} onRestaurantClick={openMenu} />} />
               <Route path="/groups" element={<Groups />} />
@@ -301,20 +288,20 @@ function App() {
             </Routes>
           </main>
 
-          {!detail && (
-            <BottomTabs
-              active={activeTab}
-              onTabClick={(tab) => {
-                if (tab === 'post') {
-                  setComposing(true)
-                  return
-                }
-                setActiveTab(tab)
-                setMenuPost(null)
-                navigate(pathFromTab(tab))
-              }}
-            />
-          )}
+          <BottomTabs
+            active={detail ? '' : activeTab}
+            onTabClick={(tab) => {
+              if (tab === 'post') {
+                setShowSettings(false)
+                setComposing(true)
+                return
+              }
+              setShowSettings(false)
+              setActiveTab(tab)
+              setMenuPost(null)
+              navigate(pathFromTab(tab))
+            }}
+          />
 
           {showNotifications && (
             <div className="fixed inset-0 z-50 bg-black/30 backdrop-blur-sm">
@@ -336,7 +323,7 @@ function App() {
 
           {showSettings && (
             <div className="fixed inset-0 z-50 bg-black/30 backdrop-blur-sm">
-              <div className="absolute inset-0 overflow-y-auto">
+              <div className="absolute inset-0 overflow-y-auto pb-[calc(5rem+env(safe-area-inset-bottom))]">
                 <Settings onClose={() => setShowSettings(false)} />
               </div>
             </div>
