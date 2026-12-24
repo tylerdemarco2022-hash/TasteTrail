@@ -10,7 +10,11 @@ const menuHtml = `<script type="application/ld+json">
 {"@type":"Menu","hasMenuSection":[{"@type":"MenuSection","name":"Mains","hasMenuItem":[
 {"@type":"MenuItem","name":"Margherita","description":"tomato and mozzarella","offers":{"price":"16.00"}},
 {"@type":"MenuItem","name":"Pork Chop","description":"sage butter","offers":{"price":"28.00"}},
-{"@type":"MenuItem","name":"Burrata","description":"pesto","offers":{"price":"14.00"}}
+{"@type":"MenuItem","name":"Burrata","description":"pesto","offers":{"price":"14.00"}},
+{"@type":"MenuItem","name":"Roast Chicken","description":"lemon","offers":{"price":"22.00"}},
+{"@type":"MenuItem","name":"Garden Salad","description":"greens","offers":{"price":"12.00"}},
+{"@type":"MenuItem","name":"Alfredo Sauce","description":"side","offers":{"price":"3.00"}},
+{"@type":"MenuItem","name":"BURGER CHOICES","description":"","offers":{"price":"0"}}
 ]}]}
 </script>`
 
@@ -161,7 +165,8 @@ test('a scraped restaurant keeps its name, location, and menu for later loads wi
   assert.equal(menu.neighborhood, 'Uptown')
   assert.equal(menu.latitude, 35.2274)
   assert.equal(menu.longitude, -80.8432)
-  assert.deepEqual(menu.items.map((item) => item.name), ['Margherita', 'Pork Chop', 'Burrata'])
+  assert.deepEqual(menu.items.map((item) => item.name), ['Margherita', 'Pork Chop', 'Burrata', 'Roast Chicken', 'Garden Salad'])
+  assert.equal(menu.items.some((item) => /alfredo sauce|burger choices/i.test(item.name)), false)
   assert.equal(menu.items.find((item) => item.name === 'Pork Chop').price, 28)
   await later.drain({ timeoutMs: 5000 })
   assert.equal(calls.length, scrapes)
@@ -181,12 +186,12 @@ test('a saved menu is returned again without scraping, and a name-only dish stay
     }
   })
   const saved = pipeline.rememberMenu('Corner Kitchen', {
-    items: [{ name: 'Tomato Soup' }, { name: 'Grilled Cheese' }, { name: 'Apple Cake' }],
+    items: [{ name: 'Tomato Soup' }, { name: 'Grilled Cheese' }, { name: 'Apple Cake' }, { name: 'Garden Salad' }, { name: 'Roast Chicken' }, { name: 'Ranch' }],
     sourceUrl: 'https://corner.test/menu',
     website: 'https://corner.test/'
   })
   assert.equal(saved.name, 'Corner Kitchen')
-  assert.deepEqual(saved.items.map((item) => item.name), ['Tomato Soup', 'Grilled Cheese', 'Apple Cake'])
+  assert.deepEqual(saved.items.map((item) => item.name), ['Tomato Soup', 'Grilled Cheese', 'Apple Cake', 'Garden Salad', 'Roast Chicken'])
   assert.equal(saved.items[0].price, null)
   const again = pipeline.menuFor('Corner Kitchen')
   assert.equal(again.items[1].name, 'Grilled Cheese')

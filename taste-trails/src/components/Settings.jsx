@@ -328,12 +328,8 @@ export default function Settings({ onClose }) {
                     <div>
                       <p className="font-semibold text-gray-800">{displayName || 'Your Name'}</p>
                       <p className="text-sm text-gray-500">{email}</p>
-                      <span className={`inline-block mt-1 px-2 py-0.5 rounded-full text-xs font-medium ${
-                        profile?.role === 'admin'
-                          ? 'bg-purple-100 text-purple-700'
-                          : 'bg-gray-100 text-gray-600'
-                      }`}>
-                        {profile?.role === 'admin' ? 'Admin' : 'Member'}
+                      <span className="inline-block mt-1 px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-600">
+                        Member
                       </span>
                     </div>
                   </div>

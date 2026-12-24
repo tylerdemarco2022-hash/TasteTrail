@@ -223,7 +223,7 @@ export async function crawlRestaurantMenu(place, options = {}) {
       items = itemsFromDocument(document)
       image = image || imageFromHtml(document.html, document.url)
       for (const link of candidateMenuLinks(document.html, document.url)) {
-        if (seen.has(link) || items.length >= 3) continue
+        if (seen.has(link) || items.length >= 5) continue
         seen.add(link)
         try {
           const next = await fetcher.get(link)
@@ -241,7 +241,7 @@ export async function crawlRestaurantMenu(place, options = {}) {
       best = items
       sourceUrl = pageUrl
     }
-    if (best.length >= 3) break
+    if (best.length >= 5) break
   }
   return {
     items: best.slice(0, 80).map((item) => ({

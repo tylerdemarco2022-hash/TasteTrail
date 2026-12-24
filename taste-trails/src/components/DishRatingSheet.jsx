@@ -60,6 +60,7 @@ export default function DishRatingSheet({ dish, restaurant, area, onClose, onSav
       }
       onSaved?.(data)
       window.dispatchEvent(new Event('ratingSaved'))
+      window.dispatchEvent(new Event('tasteChanged'))
     } catch (err) {
       setError(saveErrorMessage(err))
     } finally {

@@ -141,7 +141,7 @@ router.post('/follow-requests/:id/decline', (req, res) => decide(req, res, 'decl
 router.get('/feed', async (req, res) => {
   const viewer = await viewerFrom(req, res, { required: true })
   if (!viewer) return
-  return send(res, getSocialGraph().feed(viewer.id, { cursor: req.query.cursor || null, limit: Number(req.query.limit) || 12 }))
+  return send(res, getSocialGraph().feed(viewer.id, { cursor: req.query.cursor || null, limit: Number(req.query.limit) || 12, seed: Number(req.query.seed) || Date.now() }))
 })
 
 router.get('/activity', async (req, res) => {
@@ -243,18 +243,39 @@ router.get('/recommendations', async (req, res) => {
   const graph = getSocialGraph()
   const ratings = viewer.id ? graph.listRatings(viewer.id, { userId: viewer.id }).body.ratings || [] : []
   const saves = viewer.id ? graph.listSaves(viewer.id).body.saves || [] : []
+  const likes = viewer.id ? graph.likedPosts(viewer.id) : []
   const scores = graph.foodScores(viewer.id).body.dishes || []
   let catalog = []
   try { catalog = getIngestionPipeline().searchItems() } catch { catalog = [] }
+  let sponsored = { enabled: true, label: 'Sponsored · Featured Partner', detail: 'Sample partner placement' }
+  try {
+    const store = getIngestionPipeline().catalog
+    sponsored = {
+      enabled: store.meta('sponsored_enabled') !== '0',
+      label: store.meta('sponsored_label') || sponsored.label,
+      detail: store.meta('sponsored_detail') || sponsored.detail
+    }
+  } catch { /* recommendations still return dishes */ }
   const result = recommendForYou({
     catalog,
     ratings,
     saves,
+    likes,
     scores,
     lat: req.query.lat,
-    lng: req.query.lng || req.query.lon
+    lng: req.query.lng || req.query.lon,
+    seed: Number(req.query.seed) || Date.now()
   })
+  if (!sponsored.enabled) result.sponsored = null
+  else result.sponsored = { ...result.sponsored, label: sponsored.label, detail: sponsored.detail }
   return res.json(result)
+})
+
+router.get('/taste', async (req, res) => {
+  const viewer = await viewerFrom(req, res)
+  if (!viewer) return
+  const profile = viewer.id ? getSocialGraph().tasteFor(viewer.id) : { strength: 'cold', signals: 0, top: [], weights: {}, matchShare: 0 }
+  return res.json(profile)
 })
 
 router.get('/saves', async (req, res) => {

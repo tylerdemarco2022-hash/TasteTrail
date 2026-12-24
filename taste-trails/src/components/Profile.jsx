@@ -204,7 +204,6 @@ export default function Profile({ userPosts = [], onEditPost, onDeletePost, onOp
   // Get user's first name for display
   const displayName = profile?.name || user?.email?.split('@')[0] || 'Food Explorer'
   const userEmail = profile?.email || user?.email || ''
-  const userRole = profile?.role || 'user'
 
   return (
     <div className="screen space-y-8">
@@ -215,7 +214,6 @@ export default function Profile({ userPosts = [], onEditPost, onDeletePost, onOp
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-2xl font-semibold">
             {displayName}
-            {userRole === 'admin' && <span className="meta ml-2">Admin</span>}
           </h1>
           <p className="meta truncate">{userEmail}</p>
         </div>

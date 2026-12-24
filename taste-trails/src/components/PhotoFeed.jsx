@@ -173,6 +173,12 @@ export default function PhotoFeed({ onOpenRestaurant, onOpenProfile, embedded = 
 
   useEffect(() => { load({ reset: true }).catch(() => {}) }, [])
 
+  useEffect(() => {
+    const refresh = () => { load({ reset: true }).catch(() => {}) }
+    window.addEventListener('tasteChanged', refresh)
+    return () => window.removeEventListener('tasteChanged', refresh)
+  }, [])
+
   function replace(post) {
     setPosts((current) => current.map((item) => item.id === post.id ? post : item))
   }
@@ -180,7 +186,10 @@ export default function PhotoFeed({ onOpenRestaurant, onOpenProfile, embedded = 
   async function like(post) {
     const res = await fetch(`${API_BASE_URL}/api/posts/${post.id}/like`, { method: 'POST', headers: headers() })
     const data = await res.json()
-    if (res.ok) replace(data.post)
+    if (res.ok) {
+      replace(data.post)
+      window.dispatchEvent(new Event('tasteChanged'))
+    }
   }
 
   async function openComments(post) {
@@ -216,7 +225,10 @@ export default function PhotoFeed({ onOpenRestaurant, onOpenProfile, embedded = 
   async function act(post, kind) {
     if (kind === 'save') {
       const res = await fetch(`${API_BASE_URL}/api/posts/${post.id}/save`, { method: 'POST', headers: headers() })
-      if (res.ok) replace({ ...post, saved: !post.saved })
+      if (res.ok) {
+        replace({ ...post, saved: !post.saved })
+        window.dispatchEvent(new Event('tasteChanged'))
+      }
       return
     }
     if (kind === 'delete') {

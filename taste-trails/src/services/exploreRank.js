@@ -1,4 +1,5 @@
-import { cleanMenuText, isPresentableDish, menuTitle } from './menuPresentation.js'
+import { cleanMenuText, menuTitle } from './menuPresentation.js'
+import { isRealFoodDish } from './menuQuality.js'
 import { cravingKey, cravingTitle, dishMatchesCraving, isDrinkItem } from './cravingMatch.js'
 
 function keyFor(restaurant, dish) {
@@ -38,7 +39,7 @@ export function rankExploreDishes(dishes, scores, query = '') {
         count: scored?.count ?? 0
       }
     })
-    .filter((dish) => isPresentableDish(dish) && !(craving && (isDrinkItem(dish) || !dishMatchesCraving(dish, query))))
+    .filter((dish) => isRealFoodDish(dish) && !(craving && (isDrinkItem(dish) || !dishMatchesCraving(dish, query))))
     .sort((a, b) => {
       const aRated = a.score != null
       const bRated = b.score != null

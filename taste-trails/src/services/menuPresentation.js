@@ -120,9 +120,73 @@ export function isCodeArtifact(value) {
   return /<\/?[a-z][\s\S]*>/i.test(text) || /\b(function|var|const|let)\b\s*[\w$]*\s*\(/.test(text) || /[{}]/.test(text)
 }
 
+const OPTION_HEADINGS = new Set([
+  'burger choices',
+  'cheeses',
+  'cheese',
+  'premium toppings',
+  'toppings',
+  'sauce options',
+  'sauces',
+  'add ons',
+  'addons',
+  'add on',
+  'sides',
+  'dressings',
+  'dressing',
+  'extras',
+  'modifiers',
+  'choices',
+  'options'
+])
+
+const NAV_TEXT = new Set([
+  'home',
+  'about',
+  'about us',
+  'contact',
+  'contact us',
+  'privacy',
+  'privacy policy',
+  'terms',
+  'terms of use',
+  'order online',
+  'order now',
+  'sign in',
+  'log in',
+  'login',
+  'cart',
+  'checkout',
+  'copyright',
+  'follow us',
+  'hours',
+  'location',
+  'locations',
+  'reservations',
+  'gift cards',
+  'gift card'
+])
+
+const STANDALONE_SAUCE = /^(ranch|marinara|alfredo|ketchup|mustard|mayo|mayonnaise|aioli|pesto|salsa|queso|hollandaise|tzatziki|chimichurri|vinaigrette|blue cheese|honey mustard|bbq|barbecue)( sauce| dressing)?$/i
+
+export function isOptionHeading(value) {
+  return OPTION_HEADINGS.has(headingKey(value))
+}
+
+export function isNavText(value) {
+  const key = headingKey(value)
+  return NAV_TEXT.has(key) || /\b(copyright|all rights reserved|privacy policy)\b/i.test(cleanMenuText(value))
+}
+
+export function isStandaloneSauce(value) {
+  return STANDALONE_SAUCE.test(cleanMenuText(value))
+}
+
 export function isPresentableDish(item) {
-  const name = cleanMenuText(item?.name || item?.dish_name || item || '')
-  if (!name || isMenuHeading(name) || isCodeArtifact(item?.name || item?.dish_name || item || '')) return false
+  const raw = item?.name || item?.dish_name || item || ''
+  const name = cleanMenuText(raw)
+  if (!name || isMenuHeading(name) || isCodeArtifact(raw)) return false
+  if (isOptionHeading(name) || isNavText(name) || isStandaloneSauce(name)) return false
   if (/^\(na\)\b/i.test(name)) return false
   return true
 }

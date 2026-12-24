@@ -6,6 +6,7 @@ import { CRAVINGS, rankExploreDishes, topChoicesTitle } from '../services/explor
 import { cravingKey } from '../services/cravingMatch'
 import { formatPublishedPrice, menuTitle } from '../services/menuPresentation'
 import { testPhotoFor } from '../services/testPhoto'
+import { orderCravings } from '../services/tasteProfile'
 
 function photoSrc(src) {
   if (!src) return ''
@@ -15,12 +16,32 @@ function photoSrc(src) {
 export default function Explore({ onOpen, onOpenProfile }) {
   const [query, setQuery] = useState('')
   const [active, setActive] = useState('')
-  const [available] = useState(CRAVINGS)
+  const [available, setAvailable] = useState(CRAVINGS)
   const [dishes, setDishes] = useState([])
   const [scores, setScores] = useState([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [photos, setPhotos] = useState({})
+
+  useEffect(() => {
+    const token = localStorage.getItem('access_token')
+    const loadTaste = () => {
+      fetch(`${API_BASE_URL}/api/taste`, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
+        .then((res) => res.ok ? res.json() : { strength: 'cold', weights: {} })
+        .then((profile) => {
+          let seed = Number(sessionStorage.getItem('tastetrails-taste-seed'))
+          if (!seed) {
+            seed = Date.now() % 100000
+            sessionStorage.setItem('tastetrails-taste-seed', String(seed))
+          }
+          setAvailable(orderCravings(CRAVINGS, profile, seed))
+        })
+        .catch(() => setAvailable(CRAVINGS))
+    }
+    loadTaste()
+    window.addEventListener('tasteChanged', loadTaste)
+    return () => window.removeEventListener('tasteChanged', loadTaste)
+  }, [])
 
   useEffect(() => {
     const token = localStorage.getItem('access_token')

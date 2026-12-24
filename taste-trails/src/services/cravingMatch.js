@@ -26,8 +26,8 @@ const DISH_PATTERNS = {
   dessert: /\b(desserts?|cakes?|brownies?|ice cream|gelato|cheesecake|pies?|cobbler|tiramisu|cookie|cookies)\b/
 }
 
-const DRINK = /\b(wine|wines|beer|beers|cocktail|cocktails|spirits|sake|prosecco|champagne|malbec|cabernet|chardonnay|pinot|merlot|riesling|sauvignon|coffee|espresso|americano|latte|cappuccino|tea|soda|juice|vodka|gin|rum|whiskey|whisky|scotch|tequila|spritz|martini)\b/i
-const DRINK_CATEGORY = /\b(wine|wines|beer|beers|cocktail|cocktails|spirits|sake|beverage|beverages|drink|drinks|vodka|scotch|coffee|tea)\b/i
+const DRINK = /\b(wine|wines|beer|beers|cocktail|cocktails|spirits|sake|prosecco|champagne|malbec|cabernet|chardonnay|pinot|merlot|riesling|sauvignon|coffee|espresso|americano|latte|cappuccino|tea|soda|juice|vodka|gin|rum|whiskey|whisky|bourbon|scotch|tequila|spritz|martini|cask strength)\b/i
+const DRINK_CATEGORY = /\b(wine|wines|beer|beers|cocktail|cocktails|spirits|sake|beverage|beverages|drink|drinks|vodka|scotch|bourbon|coffee|tea)\b/i
 
 function fold(value) {
   return cleanMenuText(value)

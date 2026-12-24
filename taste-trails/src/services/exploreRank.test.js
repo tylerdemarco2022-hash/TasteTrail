@@ -122,6 +122,8 @@ test('clicking Sushi or Pasta shows top choices, cuisine matches, and strips a l
   assert.match(explore, /Top Sushi choices|topChoicesTitle/)
   assert.match(explore, /#\{index \+ 1\}/)
   assert.match(explore, /useState\(CRAVINGS\)/)
+  assert.match(explore, /orderCravings/)
+  assert.match(explore, /tasteChanged/)
   assert.doesNotMatch(explore, /Promise\.all\(CRAVINGS\.map/)
 })
 

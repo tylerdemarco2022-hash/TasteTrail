@@ -1,6 +1,7 @@
 import crypto from 'crypto'
 import { readJSON, writeJSON } from '../../backend/utils/localDB.js'
 import { buildRaterProfiles, scoreWeightedGroups } from './foodScore.js'
+import { buildTasteProfile, rankFeedPosts } from './tasteProfile.js'
 import { objectionableText } from './contentFilter.js'
 
 export function emptyGraph() {
@@ -402,14 +403,28 @@ export function createSocialGraph({
     }
   }
 
-  function feed(viewerId, { cursor = null, limit = 12 } = {}) {
+  function likedPosts(userId) {
+    if (!userId) return []
+    const ids = new Set(graph().likes.filter((row) => row.userId === userId).map((row) => row.postId))
+    return graph().posts.filter((post) => ids.has(post.id))
+  }
+
+  function tasteFor(userId) {
+    const likes = likedPosts(userId)
+    const saves = userId ? graph().saves.filter((row) => row.userId === userId) : []
+    const ratings = userId ? graph().ratings.filter((row) => row.userId === userId) : []
+    return buildTasteProfile({ likes, saves, ratings })
+  }
+
+  function feed(viewerId, { cursor = null, limit = 12, seed = 1 } = {}) {
     if (!viewerId) return { status: 401, body: { error: 'Sign in required' } }
     const followed = new Set(graph().follows.filter((row) => row.followerId === viewerId).map((row) => row.followeeId))
     const visible = visiblePosts(viewerId).filter((post) => post.photo || post.caption)
     const mine = visible.filter((post) => post.userId === viewerId || followed.has(post.userId))
     const fallback = followed.size === 0
-    const sorted = [...(fallback ? visible : mine)].sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
-    const start = cursor ? Math.max(sorted.findIndex((post) => post.createdAt === cursor) + 1, 0) : 0
+    const chronological = [...(fallback ? visible : mine)].sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))
+    const sorted = rankFeedPosts(chronological, tasteFor(viewerId), seed)
+    const start = cursor ? Math.max(sorted.findIndex((post) => post.id === cursor || post.createdAt === cursor) + 1, 0) : 0
     const page = sorted.slice(start, start + limit)
     const suggestions = fallback
       ? users().filter((user) => user.id !== viewerId && !user.is_private && !blockedEither(viewerId, user.id)).slice(0, 6).map((user) => publicCard(user, viewerId))
@@ -418,7 +433,7 @@ export function createSocialGraph({
       status: 200,
       body: {
         posts: page.map((post) => presentPost(post, viewerId)),
-        nextCursor: page.length === limit ? page[page.length - 1].createdAt : null,
+        nextCursor: page.length === limit ? page[page.length - 1].id : null,
         suggestions,
         fallback
       }
@@ -492,6 +507,29 @@ export function createSocialGraph({
     g.posts = g.posts.filter((row) => row.id !== postId)
     g.likes = g.likes.filter((row) => row.postId !== postId)
     g.comments = g.comments.filter((row) => row.postId !== postId)
+    save(g)
+    return { status: 200, body: { ok: true } }
+  }
+
+  function adminCounts() {
+    const g = graph()
+    return { ratings: g.ratings.length, posts: g.posts.length }
+  }
+
+  function listReports() {
+    return graph().reports.map((row) => ({ ...row }))
+  }
+
+  function resolveReport(reportId, { remove = false } = {}) {
+    const g = graph()
+    const report = g.reports.find((row) => String(row.id) === String(reportId))
+    if (!report) return { status: 404, body: { error: 'Report not found' } }
+    if (remove && report.postId) {
+      g.posts = g.posts.filter((post) => post.id !== report.postId)
+      g.likes = g.likes.filter((row) => row.postId !== report.postId)
+      g.comments = g.comments.filter((row) => row.postId !== report.postId)
+    }
+    g.reports = g.reports.filter((row) => String(row.id) !== String(reportId))
     save(g)
     return { status: 200, body: { ok: true } }
   }
@@ -1042,6 +1080,11 @@ export function createSocialGraph({
     reportPost,
     listNotifications,
     markNotificationsRead,
+    likedPosts,
+    tasteFor,
+    adminCounts,
+    listReports,
+    resolveReport,
     purge,
     clearOwn,
     canView

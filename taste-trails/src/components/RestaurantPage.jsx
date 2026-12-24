@@ -53,12 +53,18 @@ export default function RestaurantPage({ post, onBack }) {
     if (kind === 'like') {
       const res = await fetch(`${API_BASE_URL}/api/posts/${photo.id}/like`, { method: 'POST', headers })
       const data = await res.json().catch(() => ({}))
-      if (res.ok && data.post) setDishPhotos((current) => current.map((item) => item.id === photo.id ? { ...item, ...data.post, post: true } : item).sort((a, b) => (b.likeCount - a.likeCount) || String(b.createdAt || '').localeCompare(String(a.createdAt || ''))))
+      if (res.ok && data.post) {
+        setDishPhotos((current) => current.map((item) => item.id === photo.id ? { ...item, ...data.post, post: true } : item).sort((a, b) => (b.likeCount - a.likeCount) || String(b.createdAt || '').localeCompare(String(a.createdAt || ''))))
+        window.dispatchEvent(new Event('tasteChanged'))
+      }
       return
     }
     if (kind === 'save') {
       const res = await fetch(`${API_BASE_URL}/api/posts/${photo.id}/save`, { method: 'POST', headers })
-      if (res.ok) setDishPhotos((current) => current.map((item) => item.id === photo.id ? { ...item, saved: !item.saved } : item))
+      if (res.ok) {
+        setDishPhotos((current) => current.map((item) => item.id === photo.id ? { ...item, saved: !item.saved } : item))
+        window.dispatchEvent(new Event('tasteChanged'))
+      }
       return
     }
     if (kind === 'comment' && photoDraft.trim()) {
@@ -175,6 +181,7 @@ export default function RestaurantPage({ post, onBack }) {
       </div>
       <div className="mx-auto max-w-lg px-5 py-6">
         <h1 className="title">{name}</h1>
+        {menu?.verified ? <p className="meta mt-1">Verified menu</p> : null}
         <p className="meta mt-2">
           {[cuisineLabel(post?.cuisine), post?.neighborhood, post?.distanceMiles != null ? `${Number(post.distanceMiles).toFixed(1)} mi` : null, post?.rating ? Number(post.rating).toFixed(1) : null].filter(Boolean).join(' · ')}
         </p>

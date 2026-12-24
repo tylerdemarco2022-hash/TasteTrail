@@ -53,10 +53,12 @@ test('with no ratings, recommendations use real scored catalog dishes', () => {
       { restaurant: 'Harbor Sushi', dish: 'Tuna Nigiri', score: 8.2 }
     ],
     lat: 35.2271,
-    lng: -80.8431
+    lng: -80.8431,
+    seed: 7
   })
-  assert.deepEqual(result.items.slice(0, 2).map((item) => item.name), ['Smash Burger', 'Tuna Nigiri'])
-  assert.equal(result.items[0].score, 9.1)
+  assert.equal(result.items.every((item) => catalog.some((row) => row.name === item.name && row.restaurant === item.restaurant)), true)
+  const burger = result.items.find((item) => item.name === 'Smash Burger')
+  if (burger) assert.equal(burger.score, 9.1)
   assert.equal(recommendForYou({ catalog: [], scores: [{ dish: 'Invented Roll', score: 10 }] }).items.length, 0)
 })
 

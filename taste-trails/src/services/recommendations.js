@@ -1,5 +1,7 @@
 import { cravingKey, dishMatchesCraving, isDrinkItem } from './cravingMatch.js'
-import { cleanMenuText, isPresentableDish, menuTitle } from './menuPresentation.js'
+import { cleanMenuText, menuTitle } from './menuPresentation.js'
+import { isRealFoodDish } from './menuQuality.js'
+import { buildTasteProfile, categoryForDish, shuffle } from './tasteProfile.js'
 
 export const SPONSORED_SLOT = {
   kind: 'sponsored',
@@ -46,7 +48,7 @@ function catalogDish(item) {
   const name = menuTitle(cleanMenuText(item?.name || item?.dish_name || ''))
   const restaurant = menuTitle(item?.restaurant || item?.restaurant_name || '')
   const category = cleanMenuText(item?.category || '')
-  if (!name || !restaurant || !isPresentableDish({ name }) || isDrinkRecommendation({ name, category })) return null
+  if (!name || !restaurant || !isRealFoodDish({ name, category }) || isDrinkRecommendation({ name, category })) return null
   return {
     name,
     restaurant,
@@ -136,18 +138,64 @@ function scoreMap(scores) {
   return map
 }
 
+function present(item) {
+  return {
+    name: item.name,
+    restaurant: item.restaurant,
+    category: item.category || null,
+    cuisine: item.cuisine || null,
+    price: item.price ?? null,
+    score: item.score,
+    address: item.address,
+    city: item.city,
+    neighborhood: item.neighborhood,
+    latitude: item.latitude,
+    longitude: item.longitude
+  }
+}
+
+function takeDiverse(items, limit, usedRestaurants, picked) {
+  const groups = new Map()
+  for (const item of items) {
+    const key = categoryForDish(item) || fold(item.cuisine) || 'other'
+    if (!groups.has(key)) groups.set(key, [])
+    groups.get(key).push(item)
+  }
+  const keys = [...groups.keys()]
+  let added = true
+  while (picked.length < limit && added) {
+    added = false
+    for (const key of keys) {
+      if (picked.length >= limit) break
+      const group = groups.get(key) || []
+      while (group.length) {
+        const item = group.shift()
+        if (usedRestaurants.has(fold(item.restaurant))) continue
+        if (picked.some((row) => dishKey(row.restaurant, row.name) === dishKey(item.restaurant, item.name))) continue
+        usedRestaurants.add(fold(item.restaurant))
+        picked.push(present(item))
+        added = true
+        break
+      }
+    }
+  }
+}
+
 export function recommendForYou({
   catalog = [],
   ratings = [],
   saves = [],
+  likes = [],
   scores = [],
   lat = null,
   lng = null,
   radiusMiles = 10,
-  limit = 6
+  limit = 6,
+  seed = 1
 } = {}) {
   const dishes = (Array.isArray(catalog) ? catalog : []).map(catalogDish).filter((item) => item && !/^\(na\)\b/i.test(item.name))
   const taste = tasteFrom({ catalog: dishes, ratings, saves })
+  const profile = buildTasteProfile({ likes, saves, ratings })
   const scoresByDish = scoreMap(scores)
   const originLat = Number(lat)
   const originLng = Number(lng)
@@ -159,76 +207,34 @@ export function recommendForYou({
       const distance = hasOrigin && item.latitude != null && item.longitude != null
         ? milesBetween(originLat, originLng, Number(item.latitude), Number(item.longitude))
         : null
+      const category = categoryForDish(item)
       return {
         ...item,
+        categoryKey: category,
         score: scoresByDish.has(dishKey(item.restaurant, item.name)) ? scoresByDish.get(dishKey(item.restaurant, item.name)) : null,
-        taste: taste.hasTaste ? tasteScore(item, taste) : 0,
+        taste: profile.top.includes(category) ? (profile.weights[category] || 0) : 0,
         distanceMiles: distance,
         nearby: distance == null || distance <= radiusMiles
       }
     })
     .filter((item) => item.nearby)
-    .sort((a, b) => {
-      if (taste.hasTaste && b.taste !== a.taste) return b.taste - a.taste
-      const aRated = a.score != null
-      const bRated = b.score != null
-      if (aRated !== bRated) return aRated ? -1 : 1
-      if (aRated && bRated && b.score !== a.score) return b.score - a.score
-      const aPriced = a.price != null && a.price !== ''
-      const bPriced = b.price != null && b.price !== ''
-      if (aPriced !== bPriced) return aPriced ? -1 : 1
-      if (a.distanceMiles != null && b.distanceMiles != null && a.distanceMiles !== b.distanceMiles) {
-        return a.distanceMiles - b.distanceMiles
-      }
-      return a.name.localeCompare(b.name)
-    })
 
+  const shuffled = shuffle(ranked, seed)
+  const matching = shuffled.filter((item) => item.taste > 0).sort((a, b) => b.taste - a.taste)
   const picked = []
   const usedRestaurants = new Set()
-  const pool = taste.hasTaste ? ranked.filter((item) => item.taste > 0) : ranked
-  const source = pool.length ? pool : ranked
-  for (const item of source) {
-    if (picked.length >= limit) break
+  const matchTarget = profile.strength === 'cold' ? 0 : Math.max(1, Math.round(limit * profile.matchShare))
+  for (const item of matching) {
+    if (picked.length >= matchTarget) break
     if (usedRestaurants.has(fold(item.restaurant))) continue
     usedRestaurants.add(fold(item.restaurant))
-    picked.push({
-      name: item.name,
-      restaurant: item.restaurant,
-      category: item.category || null,
-      cuisine: item.cuisine || null,
-      price: item.price ?? null,
-      score: item.score,
-      address: item.address,
-      city: item.city,
-      neighborhood: item.neighborhood,
-      latitude: item.latitude,
-      longitude: item.longitude
-    })
+    picked.push(present(item))
   }
-  if (picked.length < limit) {
-    for (const item of source) {
-      if (picked.length >= limit) break
-      if (usedRestaurants.has(fold(item.restaurant))) continue
-      if (picked.some((row) => dishKey(row.restaurant, row.name) === dishKey(item.restaurant, item.name))) continue
-      usedRestaurants.add(fold(item.restaurant))
-      picked.push({
-        name: item.name,
-        restaurant: item.restaurant,
-        category: item.category || null,
-        cuisine: item.cuisine || null,
-        price: item.price ?? null,
-        score: item.score,
-        address: item.address,
-        city: item.city,
-        neighborhood: item.neighborhood,
-        latitude: item.latitude,
-        longitude: item.longitude
-      })
-    }
-  }
+  takeDiverse(shuffled.filter((item) => !picked.some((row) => dishKey(row.restaurant, row.name) === dishKey(item.restaurant, item.name))), limit, usedRestaurants, picked)
 
   return {
     items: picked,
-    sponsored: SPONSORED_SLOT
+    sponsored: SPONSORED_SLOT,
+    taste: { strength: profile.strength, signals: profile.signals, top: profile.top }
   }
 }

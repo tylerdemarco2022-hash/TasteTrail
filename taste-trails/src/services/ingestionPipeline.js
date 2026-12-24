@@ -1,5 +1,6 @@
 import { dietaryProfile } from './menuItemFinder.js'
 import { cleanMenuText, groupPublishedSections, isPresentableDish, menuTitle } from './menuPresentation.js'
+import { MIN_FOOD_DISHES, isRealFoodDish, realFoodDishes } from './menuQuality.js'
 import { isQuickService } from './restaurantEligibility.js'
 import { validatedImage } from './restaurantPhotos.js'
 import { getNodeMenuCatalog } from './menuCatalogNode.js'
@@ -89,7 +90,7 @@ export function createIngestionPipeline(options = {}) {
     for (const record of records) {
       if (isQuickService(record)) continue
       const saved = byName.get(foldRestaurantName(record.name)) || []
-      if (saved.length < 3) continue
+      if (realFoodDishes(saved).length < MIN_FOOD_DISHES) continue
       const row = catalog.upsertRestaurant({
         name: record.name,
         address: record.address,
@@ -267,7 +268,7 @@ export function createIngestionPipeline(options = {}) {
       menuUrl: row.menu_url,
       city: row.address
     }, { fetchImpl, fetcher, pdfParser, allowSearch })
-    if (crawled.items.length >= 3) {
+    if (realFoodDishes(crawled.items).length >= MIN_FOOD_DISHES) {
       let photo = null
       if (crawled.image && await validatedImage(crawled.image, fetchImpl)) {
         let host = 'the restaurant site'
@@ -474,7 +475,7 @@ export function createIngestionPipeline(options = {}) {
 
   function menuFor(name) {
     const row = catalog.restaurantByName(name)
-    if (!row) return null
+    if (!row || row.hidden) return null
     const items = catalog.itemsFor(row.id).map((item) => {
       const profile = dietaryProfile(item.name, item.description || '')
       return {
@@ -486,7 +487,7 @@ export function createIngestionPipeline(options = {}) {
         dietaryLabels: profile.labels
       }
     }).filter((item) => isPresentableDish(item))
-    if (items.length < 3) return null
+    if (realFoodDishes(items).length < MIN_FOOD_DISHES) return null
     let host = 'the restaurant site'
     try { host = new URL(row.source_url || row.website).host } catch { host = 'the restaurant site' }
     const day = String(row.fetched_at || '').slice(0, 10)
@@ -501,6 +502,7 @@ export function createIngestionPipeline(options = {}) {
       sourceUrl: row.source_url,
       website: row.website,
       fetchedAt: row.fetched_at,
+      verified: Boolean(row.menu_verified),
       message: day ? `Menu retrieved ${day} from ${host}.` : null,
       items,
       sections: groupPublishedSections(items)
@@ -508,7 +510,7 @@ export function createIngestionPipeline(options = {}) {
   }
 
   function searchItems() {
-    return catalog.allMenuItems().filter((item) => isPresentableDish(item)).map((item) => ({
+    return catalog.allMenuItems().filter((item) => isRealFoodDish(item)).map((item) => ({
       name: menuTitle(item.name),
       description: cleanMenuText(item.description || ''),
       category: cleanMenuText(item.category || ''),
@@ -542,7 +544,7 @@ export function createIngestionPipeline(options = {}) {
 
   function report(lat, lng, miles = 10) {
     if (lat == null) {
-      const ready = catalog.db.prepare(`SELECT COUNT(*) AS count FROM restaurants WHERE menu_status='ready' AND item_count >= 3`).get().count
+      const ready = catalog.db.prepare(`SELECT COUNT(*) AS count FROM restaurants WHERE menu_status='ready' AND item_count >= 5`).get().count
       const checked = catalog.db.prepare(`SELECT COUNT(*) AS count FROM restaurants WHERE last_checked_at IS NOT NULL`).get().count
       const pending = catalog.db.prepare(`SELECT COUNT(*) AS count FROM restaurants WHERE menu_status='pending'`).get().count
       return { ready, checked, pending, left: catalog.workLeft() }

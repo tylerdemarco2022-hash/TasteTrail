@@ -3,6 +3,8 @@ import path from 'path'
 import { DatabaseSync } from 'node:sqlite'
 import { fileURLToPath } from 'url'
 import { foldRestaurantName } from './restaurantSources.js'
+import { isPresentableDish } from './menuPresentation.js'
+import { MIN_FOOD_DISHES, realFoodDishes } from './menuQuality.js'
 
 const defaultPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../data/catalog.sqlite')
 
@@ -90,6 +92,8 @@ export function openCatalog(dbPath = process.env.CATALOG_PATH || defaultPath) {
   const columns = db.prepare('PRAGMA table_info(restaurants)').all().map((column) => column.name)
   if (!columns.includes('city')) db.exec('ALTER TABLE restaurants ADD COLUMN city TEXT')
   if (!columns.includes('neighborhood')) db.exec('ALTER TABLE restaurants ADD COLUMN neighborhood TEXT')
+  if (!columns.includes('menu_verified')) db.exec('ALTER TABLE restaurants ADD COLUMN menu_verified INTEGER NOT NULL DEFAULT 0')
+  if (!columns.includes('hidden')) db.exec('ALTER TABLE restaurants ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0')
   return new Catalog(db)
 }
 
@@ -155,7 +159,7 @@ class Catalog {
   }
 
   restaurantByName(name) {
-    return this.db.prepare('SELECT * FROM restaurants WHERE name_fold = ? AND item_count >= 3 ORDER BY item_count DESC LIMIT 1').get(foldRestaurantName(name)) || null
+    return this.db.prepare('SELECT * FROM restaurants WHERE name_fold = ? AND item_count >= ? AND COALESCE(hidden, 0) = 0 ORDER BY item_count DESC LIMIT 1').get(foldRestaurantName(name), MIN_FOOD_DISHES) || null
   }
 
   restaurantNamed(name) {
@@ -164,19 +168,21 @@ class Catalog {
 
   replaceMenu(restaurantId, { items, sourceUrl, fetchedAt, website, photo }) {
     const now = Date.now()
+    const kept = (Array.isArray(items) ? items : []).filter((item) => isPresentableDish(item))
+    const foodCount = realFoodDishes(kept).length
     this.db.exec('BEGIN')
     try {
       this.db.prepare('DELETE FROM menu_items WHERE restaurant_id = ?').run(restaurantId)
       const insert = this.db.prepare('INSERT INTO menu_items (restaurant_id, name, description, category, price, price_text, source_url) VALUES (?, ?, ?, ?, ?, ?, ?)')
-      for (const item of items) {
+      for (const item of kept) {
         const text = typeof item.price === 'string' ? item.price : null
         const amount = typeof item.price === 'number' ? item.price : null
         insert.run(restaurantId, item.name, item.description || null, item.category || null, amount, text, item.sourceUrl || sourceUrl || null)
       }
-      this.db.prepare(`UPDATE restaurants SET menu_status='ready', item_count=?, source_url=?, fetched_at=?, website=COALESCE(?, website),
+      this.db.prepare(`UPDATE restaurants SET menu_status=?, item_count=?, source_url=?, fetched_at=?, website=COALESCE(?, website),
         photo_url=COALESCE(?, photo_url), photo_source=COALESCE(?, photo_source), photo_attribution=COALESCE(?, photo_attribution),
         last_checked_at=?, updated_at=? WHERE id=?`).run(
-        items.length, sourceUrl || null, fetchedAt || new Date(now).toISOString(), website || null,
+        foodCount >= MIN_FOOD_DISHES ? 'ready' : 'unavailable', foodCount, sourceUrl || null, fetchedAt || new Date(now).toISOString(), website || null,
         photo?.url || null, photo?.source || null, photo?.attribution || null, now, now, restaurantId
       )
       this.db.exec('COMMIT')
@@ -200,7 +206,7 @@ class Catalog {
     const deltaLat = miles / 69
     const deltaLng = miles / (69 * Math.max(0.2, Math.cos(lat * Math.PI / 180)))
     return this.db.prepare(`SELECT * FROM restaurants
-      WHERE menu_status = 'ready' AND item_count >= 3
+      WHERE menu_status = 'ready' AND item_count >= 5 AND COALESCE(hidden, 0) = 0
       AND latitude BETWEEN ? AND ? AND longitude BETWEEN ? AND ?`).all(lat - deltaLat, lat + deltaLat, lng - deltaLng, lng + deltaLng)
   }
 
@@ -215,7 +221,7 @@ class Catalog {
     return this.db.prepare(`SELECT i.name, i.description, i.category, i.price, i.price_text, i.source_url,
       r.name AS restaurant, r.cuisine, r.address, r.latitude, r.longitude, r.menu_status
       FROM menu_items i JOIN restaurants r ON r.id = i.restaurant_id
-      WHERE r.menu_status = 'ready'`).all()
+      WHERE r.menu_status = 'ready' AND COALESCE(r.hidden, 0) = 0`).all()
   }
 
   visitArea({ areaKey, label, latitude, longitude, radius }) {
@@ -292,7 +298,7 @@ class Catalog {
 
   countsNear(rows) {
     return {
-      ready: rows.filter((row) => row.menu_status === 'ready' && row.item_count >= 3).length
+      ready: rows.filter((row) => row.menu_status === 'ready' && row.item_count >= 5).length
     }
   }
 }

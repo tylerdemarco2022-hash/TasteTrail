@@ -19,7 +19,7 @@ const OVERPASS_ENDPOINTS = [
   'https://overpass-api.de/api/interpreter',
   'https://overpass.openstreetmap.fr/api/interpreter'
 ]
-const MIN_ITEMS = 3
+const MIN_ITEMS = 5
 const DEFAULT_RADIUS_MILES = 3
 const MAX_RADIUS_MILES = 8
 const NEARBY_LIMIT = 20

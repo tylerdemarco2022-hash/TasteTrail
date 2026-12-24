@@ -1,6 +1,7 @@
 import { haversine } from '../utils/distance.js'
 import { DIETARY_FILTERS } from './restaurantMeta.js'
-import { cleanMenuText, decodeMenuText, isPresentableDish, menuTitle } from './menuPresentation.js'
+import { cleanMenuText, decodeMenuText, menuTitle } from './menuPresentation.js'
+import { isRealFoodDish } from './menuQuality.js'
 import { cravingKey, dishMatchesCraving, isDrinkItem } from './cravingMatch.js'
 
 const DIETARY_KEYS = new Set(DIETARY_FILTERS.map((entry) => entry.key))
@@ -150,9 +151,9 @@ export function dietaryProfile(name = '', description = '') {
 function normalizeRawItem(raw, restaurant) {
   if (!raw || typeof raw !== 'object') return null
   const name = menuTitle(raw.name || raw.dish_name || raw.dish || raw.title || '')
-  if (!name || !isPresentableDish({ name })) return null
   const description = cleanMenuText(raw.description || raw.desc || '')
   const category = cleanMenuText(raw.category || raw.section || '')
+  if (!name || !isRealFoodDish({ name, category })) return null
   const parsed = parsePrice(raw.price)
   const profile = dietaryProfile(name, description)
   return {
@@ -309,7 +310,7 @@ export function findMenuItems(catalog, options = {}) {
 
   const ranked = []
   for (const item of items) {
-    if (!item || !item.name || !isPresentableDish(item)) continue
+    if (!item || !item.name || !isRealFoodDish(item)) continue
     if (craving && isDrinkItem(item)) continue
     if (restaurantFilter && !fold(item.restaurant).includes(restaurantFilter) && fold(item.restaurant) !== restaurantFilter) {
       continue

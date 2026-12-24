@@ -10,7 +10,9 @@ const menuHtml = `
 {"@context":"https://schema.org","@type":"Menu","hasMenuSection":[{"@type":"MenuSection","name":"Mains","hasMenuItem":[
 {"@type":"MenuItem","name":"Margherita","description":"tomato, mozzarella, basil","offers":{"price":"16.00"}},
 {"@type":"MenuItem","name":"Pork Chop","description":"sage brown butter"},
-{"@type":"MenuItem","name":"Burrata","description":"basil pesto, tomato"}
+{"@type":"MenuItem","name":"Burrata","description":"basil pesto, tomato"},
+{"@type":"MenuItem","name":"Roast Chicken","description":"lemon"},
+{"@type":"MenuItem","name":"Garden Salad","description":"greens"}
 ]}]}
 </script>
 `
@@ -105,7 +107,7 @@ test('sixty vines publishes a real dinner menu', { timeout: 30000 }, async () =>
   })
   const menu = await service.getRestaurantMenu('Sixty Vines')
   assert.equal(menu.source, 'live')
-  assert.ok(menu.items.length >= 3)
+  assert.ok(menu.items.length >= 5)
   const margherita = menu.items.find((item) => /margherita/i.test(item.name))
   assert.ok(margherita, 'expected the published Margherita')
   assert.match(margherita.description || '', /mozzarella/i)

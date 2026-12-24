@@ -131,6 +131,27 @@ export default function Discover({ onOpen }) {
   }, [places])
 
   useEffect(() => {
+    const refresh = () => {
+      const token = localStorage.getItem('access_token')
+      const first = places.find((place) => place.lat != null && place.lon != null)
+      const params = new URLSearchParams()
+      if (first) {
+        params.set('lat', String(first.lat))
+        params.set('lng', String(first.lon))
+      }
+      fetch(`${API_BASE_URL}/api/recommendations?${params}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
+        .then((res) => res.ok ? res.json() : { items: [], sponsored: null })
+        .then((data) => {
+          setRecommendations(Array.isArray(data.items) ? data.items : [])
+          setSponsored(data.sponsored || null)
+        })
+        .catch(() => {})
+    }
+    window.addEventListener('tasteChanged', refresh)
+    return () => window.removeEventListener('tasteChanged', refresh)
+  }, [places])
+
+  useEffect(() => {
     if (!recommendations.length) return undefined
     let cancelled = false
     const token = localStorage.getItem('access_token')
@@ -235,7 +256,7 @@ export default function Discover({ onOpen }) {
             {sponsored && (
               <article className="surface flex w-44 shrink-0 flex-col justify-end rounded-2xl px-3 py-3" aria-label={sponsored.label}>
                 <span className="inline-flex w-fit rounded-full bg-[var(--brand-soft)] px-2 py-1 text-[10px] font-semibold tracking-wide text-[var(--brand-deep)]">Sponsored</span>
-                <span className="mt-2 text-sm font-semibold">Sponsored · Featured Partner</span>
+                <span className="mt-2 text-sm font-semibold">{sponsored.label || 'Sponsored · Featured Partner'}</span>
                 <span className="meta">{sponsored.detail}</span>
               </article>
             )}
