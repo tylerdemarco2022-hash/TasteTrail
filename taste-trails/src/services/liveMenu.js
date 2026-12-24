@@ -74,6 +74,7 @@ function catalogFromRecords(records) {
       items.push({
         ...item,
         restaurant: record.name,
+        cuisine: record.cuisine || item.cuisine || null,
         address: record.address || null,
         latitude: record.latitude ?? null,
         longitude: record.longitude ?? null,
@@ -314,8 +315,8 @@ export function createLiveMenuService(options = {}) {
     }
     const saved = savedItemsFor(savedCatalog, source.name)
     const cached = readCache(source.name)
-    const fresh = cached && Number(cached.expiresAt) > now()
-    if (fresh && !fetchOptions.force) return resultFromRecord(cached, saved)
+    const savedLive = cached?.source === 'live' && Array.isArray(cached.items) && cached.items.length > 0
+    if (savedLive && !fetchOptions.force) return resultFromRecord(cached, saved)
 
     const seen = new Set()
     const merged = []
@@ -574,7 +575,7 @@ export function createLiveMenuService(options = {}) {
 
   function menuStatusFor(place) {
     const cached = readCache(place.name)
-    if (cached?.source === 'live' && Number(cached.expiresAt) > now()) return 'ready'
+    if (cached?.source === 'live' && Array.isArray(cached.items) && cached.items.length > 0) return 'ready'
     if (cached?.source === 'unavailable' && Number(cached.expiresAt) > now()) return 'unavailable'
     if (savedItemsFor(savedCatalog, place.name).length) return 'saved'
     if (!(place.websites || []).length && !(place.menuUrls || []).length) return 'unavailable'
@@ -648,7 +649,7 @@ export function createLiveMenuService(options = {}) {
     const candidates = discovered.places.filter((place) => !isQuickService(place))
     function published(place) {
       const cached = readCache(place.name)
-      const liveCount = cached?.source === 'live' && Number(cached.expiresAt) > now() ? (cached.items || []).length : 0
+      const liveCount = cached?.source === 'live' ? (cached.items || []).length : 0
       return hasPublishedMenu(place, { savedCount: savedItemsFor(savedCatalog, place.name).length, liveCount })
     }
     if (loadMenus) {
@@ -718,7 +719,7 @@ export function createLiveMenuService(options = {}) {
   }
 
   function searchMenus(body = {}, { schedule = true, extraCatalog = [] } = {}) {
-    const liveItems = catalogFromRecords(readCachedRecords().filter((record) => Number(record.expiresAt) > now()))
+    const liveItems = catalogFromRecords(readCachedRecords().filter((record) => record?.source === 'live' && Array.isArray(record.items) && record.items.length > 0))
     const catalog = mergeCatalog(liveItems, savedCatalog)
     const seen = new Set(catalog.map((item) => `${foldRestaurantName(item.restaurant)}|${foldRestaurantName(item.name)}`))
     for (const item of extraCatalog) {
@@ -740,6 +741,7 @@ export function createLiveMenuService(options = {}) {
       maxPriceLevel: body.maxPriceLevel,
       maxDistanceMiles: body.maxDistanceMiles ?? body.radiusMiles,
       restaurant: body.restaurant,
+      craving: body.craving,
       limit: body.limit
     })
     result.items = result.items.filter((item) => !isQuickService({ name: item.restaurant?.name || item.restaurant }))
@@ -840,6 +842,7 @@ export async function handleLiveSearchDishes(query) {
         description: item.description,
         price: item.priceLabel || item.price,
         restaurant_name: item.restaurant?.name || null,
+        cuisine: item.cuisine || null,
         address: item.restaurant?.address || null,
         latitude: item.restaurant?.latitude ?? null,
         longitude: item.restaurant?.longitude ?? null,
@@ -877,7 +880,19 @@ export async function handleRestaurantMenu(query) {
     latitude: query.lat,
     longitude: query.lng || query.lon,
     approximate: false,
-    websites
+    websites,
+    force: query.refresh === '1' || query.refresh === 'true'
   })
+  if (menu?.items?.length) {
+    try {
+      getIngestionPipeline().rememberMenu(name, menu, {
+        address: query.address || null,
+        lat: query.lat,
+        lng: query.lng || query.lon,
+        website: query.website || menu.website || null,
+        menuUrl: query.menuUrl || null
+      })
+    } catch { /* the menu response still stands if the catalog cannot save */ }
+  }
   return { status: 200, body: menu }
 }

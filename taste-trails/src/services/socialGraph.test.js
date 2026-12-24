@@ -225,6 +225,40 @@ test('the feed hides private posts, a like toggles, and a blocked caption is ref
   assert.equal(social.postsFor(casey.id, blair.id).status, 403)
 })
 
+test('the most-liked dish photo is first, and another person can like, comment, and save it', () => {
+  const { social, addUser } = harness()
+  const casey = addUser({ id: 'casey', name: 'Casey', username: 'casey' })
+  const blair = addUser({ id: 'blair', name: 'Blair', username: 'blair' })
+  const quiet = social.addPost(casey.id, { dish: 'House Burger', restaurant: 'Oak', caption: 'Quiet burger', photo: '/api/media/quiet.jpg' })
+  const popular = social.addPost(casey.id, { dish: 'House Burger', restaurant: 'Oak', caption: 'Popular burger', photo: '/api/media/popular.jpg' })
+  for (let i = 0; i < 50; i += 1) {
+    const fan = addUser({ id: `fan-${i}`, name: `Fan ${i}`, username: `fan${i}` })
+    social.likePost(fan.id, quiet.body.post.id)
+  }
+  for (let i = 0; i < 100; i += 1) {
+    const fan = addUser({ id: `hero-${i}`, name: `Hero ${i}`, username: `hero${i}` })
+    social.likePost(fan.id, popular.body.post.id)
+  }
+  const photos = social.dishPhotos(blair.id, 'Oak', 'House Burger')
+  assert.equal(photos.body.top.photo, '/api/media/popular.jpg')
+  assert.equal(photos.body.top.likeCount, 100)
+  assert.equal(photos.body.photos[1].likeCount, 50)
+
+  const liked = social.likePost(blair.id, popular.body.post.id)
+  assert.equal(liked.body.post.liked, true)
+  assert.equal(liked.body.post.likeCount, 101)
+  const comment = social.addComment(blair.id, popular.body.post.id, 'That burger looks perfect')
+  assert.equal(comment.status, 201)
+  const saved = social.savePlace(blair.id, { kind: 'post', name: popular.body.post.id, restaurant: '' })
+  assert.equal(saved.status, 201)
+  assert.equal(social.dishPhotos(blair.id, 'Oak', 'House Burger').body.top.saved, true)
+  const unsaved = social.savePlace(blair.id, { kind: 'post', name: popular.body.post.id, restaurant: '' })
+  assert.equal(unsaved.body.saved, false)
+  const feed = social.feed(blair.id).body.posts.find((post) => post.id === popular.body.post.id)
+  assert.equal(feed.liked, true)
+  assert.equal(feed.commentCount, 1)
+})
+
 test('public follow is instant and search cards omit private content', () => {
   const { social, addUser } = harness()
   const casey = addUser({ id: 'casey', name: 'Casey Public', username: 'casey', email: 'casey@example.com' })

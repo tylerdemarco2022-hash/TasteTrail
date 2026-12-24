@@ -87,6 +87,21 @@ test('dietary, price, and distance filters change the result set', () => {
   assert.ok(farther.items[0].distanceMiles > 0)
 })
 
+test('pasta does not match a wine named La Posta', () => {
+  const catalog = assembleCatalog({
+    seeds: [{
+      restaurant: 'Wine Room',
+      items: [
+        { name: 'La Posta Malbec', description: 'Mendoza' },
+        { name: 'Pasta al Pomodoro', description: 'tomato and basil' }
+      ]
+    }]
+  })
+  const found = findMenuItems(catalog, { q: 'pasta', lat: 35.2, lng: -80.84 })
+  assert.equal(found.items.some((item) => /posta/i.test(item.name)), false)
+  assert.equal(found.items.some((item) => /pasta/i.test(item.name)), true)
+})
+
 test('restaurant words narrow dishes without dumping a whole menu', () => {
   const catalog = getNodeMenuCatalog()
   const pizza = findMenuItems(catalog, { q: 'angeline pizza', ...uptown, limit: 10 })

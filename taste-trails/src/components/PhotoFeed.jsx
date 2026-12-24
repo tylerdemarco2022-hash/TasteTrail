@@ -215,8 +215,8 @@ export default function PhotoFeed({ onOpenRestaurant, onOpenProfile, embedded = 
 
   async function act(post, kind) {
     if (kind === 'save') {
-      await fetch(`${API_BASE_URL}/api/posts/${post.id}/save`, { method: 'POST', headers: headers() })
-      replace({ ...post, saved: true })
+      const res = await fetch(`${API_BASE_URL}/api/posts/${post.id}/save`, { method: 'POST', headers: headers() })
+      if (res.ok) replace({ ...post, saved: !post.saved })
       return
     }
     if (kind === 'delete') {

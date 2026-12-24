@@ -211,14 +211,14 @@ export function createIngestionPipeline(options = {}) {
     const now = Date.now()
     const ordered = [...rows].sort((a, b) => Number(Boolean(b.website || b.menu_url)) - Number(Boolean(a.website || a.menu_url)))
     for (const row of ordered) {
-      const freshReady = row.menu_status === 'ready' && row.last_checked_at && now - row.last_checked_at < MENU_TTL_MS
+      const savedItems = row.menu_status === 'ready' && Number(row.item_count) > 0
       const freshMiss = row.menu_status === 'unavailable' && row.last_checked_at && now - row.last_checked_at < FAILURE_TTL_MS
-      if (!force && (freshReady || freshMiss)) continue
+      if (!force && (savedItems || freshMiss)) continue
       catalog.enqueueJob({
         kind: 'menu',
         dedupeKey: `menu:${row.id}`,
         areaKey: key,
-        force: force || !freshReady,
+        force: force || !savedItems,
         payload: { restaurantId: row.id }
       })
     }
@@ -438,6 +438,29 @@ export function createIngestionPipeline(options = {}) {
     }
   }
 
+  function rememberMenu(name, menu, place = {}) {
+    const items = Array.isArray(menu?.items) ? menu.items.filter((item) => item?.name) : []
+    if (!String(name || '').trim() || !items.length) return null
+    let row = catalog.restaurantByName(name)
+    if (!row) {
+      row = catalog.upsertRestaurant({
+        name: String(name).trim(),
+        address: place.address || null,
+        latitude: place.latitude ?? place.lat ?? null,
+        longitude: place.longitude ?? place.lng ?? place.lon ?? null,
+        website: place.website || menu.website || null,
+        menuUrl: place.menuUrl || null
+      })
+    }
+    catalog.replaceMenu(row.id, {
+      items,
+      sourceUrl: menu.sourceUrl || null,
+      fetchedAt: menu.fetchedAt || new Date().toISOString(),
+      website: menu.website || row.website
+    })
+    return menuFor(name)
+  }
+
   function menuFor(name) {
     const row = catalog.restaurantByName(name)
     if (!row) return null
@@ -475,6 +498,7 @@ export function createIngestionPipeline(options = {}) {
       category: item.category,
       price: publishedPrice(item),
       restaurant: item.restaurant,
+      cuisine: item.cuisine || null,
       address: item.address,
       latitude: item.latitude,
       longitude: item.longitude,
@@ -524,7 +548,7 @@ export function createIngestionPipeline(options = {}) {
     }
   }
 
-  return { start, stop, nearby, menuFor, searchItems, seed, drain, refreshVisited, queueDiscovery, catalog, report, tick }
+  return { start, stop, nearby, menuFor, rememberMenu, searchItems, seed, drain, refreshVisited, queueDiscovery, catalog, report, tick }
 }
 
 let singleton = null

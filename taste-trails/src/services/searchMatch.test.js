@@ -22,7 +22,7 @@ test('a menu search with no dishes can be cleared, and offline states stay put',
 })
 
 test('Discover and the menu offer a clear button and a reset when nothing matches', () => {
-  const home = readFileSync(new URL('../components/Home.jsx', import.meta.url), 'utf8')
+  const home = readFileSync(new URL('../components/Discover.jsx', import.meta.url), 'utf8')
   const menu = readFileSync(new URL('../components/RestaurantPage.jsx', import.meta.url), 'utf8')
   assert.match(home, /aria-label="Clear search"/)
   assert.match(home, /No matching restaurants/)

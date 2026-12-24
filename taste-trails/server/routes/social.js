@@ -218,6 +218,12 @@ router.post('/dish-reviews', async (req, res) => {
   return send(res, getSocialGraph().rateDish(viewer.id, req.body || {}))
 })
 
+router.get('/dish-photos', async (req, res) => {
+  const viewer = await viewerFrom(req, res)
+  if (!viewer) return
+  return send(res, getSocialGraph().dishPhotos(viewer.id, req.query.restaurant, req.query.dish))
+})
+
 router.get('/food-scores', async (req, res) => {
   const viewer = await viewerFrom(req, res)
   if (!viewer) return

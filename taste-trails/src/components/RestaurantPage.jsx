@@ -10,7 +10,7 @@ import { testPhotoFor } from '../services/testPhoto'
 import DishRatingSheet from './DishRatingSheet'
 import { PlacePhoto } from './RestaurantCard'
 
-const TABS = ['Overview', 'Menu', 'Photos', 'Reviews']
+const TABS = ['Menu', 'Photos']
 
 export default function RestaurantPage({ post, onBack }) {
   const name = post?.restaurant || post?.name || 'Restaurant'
@@ -22,9 +22,53 @@ export default function RestaurantPage({ post, onBack }) {
   const [query, setQuery] = useState(post?.dish || '')
   const [openSections, setOpenSections] = useState({})
   const [ratingDish, setRatingDish] = useState(null)
+  const [reviewsDish, setReviewsDish] = useState(null)
+  const [dishPhotos, setDishPhotos] = useState([])
+  const [photoDraft, setPhotoDraft] = useState('')
+  const [photoNote, setPhotoNote] = useState('')
+  const [menuPhotos, setMenuPhotos] = useState({})
   const [saveNote, setSaveNote] = useState('')
   const [expanded, setExpanded] = useState({})
   const [showSource, setShowSource] = useState(false)
+
+  useEffect(() => {
+    if (!reviewsDish) {
+      setDishPhotos([])
+      return undefined
+    }
+    let cancelled = false
+    const token = localStorage.getItem('access_token')
+    const params = new URLSearchParams({ restaurant: name, dish: reviewsDish })
+    fetch(`${API_BASE_URL}/api/dish-photos?${params}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
+      .then((res) => res.ok ? res.json() : { photos: [] })
+      .then((data) => { if (!cancelled) setDishPhotos(Array.isArray(data.photos) ? data.photos : []) })
+      .catch(() => { if (!cancelled) setDishPhotos([]) })
+    return () => { cancelled = true }
+  }, [reviewsDish, name])
+
+  async function photoAction(photo, kind) {
+    if (!photo?.post || !photo.id) return
+    const token = localStorage.getItem('access_token')
+    const headers = { Authorization: `Bearer ${token || ''}`, 'Content-Type': 'application/json' }
+    if (kind === 'like') {
+      const res = await fetch(`${API_BASE_URL}/api/posts/${photo.id}/like`, { method: 'POST', headers })
+      const data = await res.json().catch(() => ({}))
+      if (res.ok && data.post) setDishPhotos((current) => current.map((item) => item.id === photo.id ? { ...item, ...data.post, post: true } : item).sort((a, b) => (b.likeCount - a.likeCount) || String(b.createdAt || '').localeCompare(String(a.createdAt || ''))))
+      return
+    }
+    if (kind === 'save') {
+      const res = await fetch(`${API_BASE_URL}/api/posts/${photo.id}/save`, { method: 'POST', headers })
+      if (res.ok) setDishPhotos((current) => current.map((item) => item.id === photo.id ? { ...item, saved: !item.saved } : item))
+      return
+    }
+    if (kind === 'comment' && photoDraft.trim()) {
+      const res = await fetch(`${API_BASE_URL}/api/posts/${photo.id}/comments`, { method: 'POST', headers, body: JSON.stringify({ text: photoDraft }) })
+      if (res.ok) {
+        setPhotoDraft('')
+        setPhotoNote('Comment posted')
+      }
+    }
+  }
 
   useEffect(() => {
     let cancelled = false
@@ -78,9 +122,23 @@ export default function RestaurantPage({ post, onBack }) {
     const q = query.trim().toLowerCase()
     return (menu?.sections || []).map((section) => ({
       ...section,
-      items: (section.items || []).filter((item) => !q || `${item.name} ${item.description || ''}`.toLowerCase().includes(q))
+      items: (section.items || []).filter((item) => !q || `${cleanMenuText(item.name)} ${cleanMenuText(item.description)}`.toLowerCase().includes(q))
     })).filter((section) => section.items.length)
   }, [menu, query])
+
+  useEffect(() => {
+    const names = sections.flatMap((section) => section.items.map((item) => item.name)).slice(0, 24)
+    if (!names.length) return undefined
+    let cancelled = false
+    const token = localStorage.getItem('access_token')
+    Promise.all(names.map(async (dish) => {
+      const params = new URLSearchParams({ restaurant: name, dish })
+      const res = await fetch(`${API_BASE_URL}/api/dish-photos?${params}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
+      const data = await res.json().catch(() => ({}))
+      return [dish, data.top?.photo || '']
+    })).then((rows) => { if (!cancelled) setMenuPhotos(Object.fromEntries(rows)) }).catch(() => {})
+    return () => { cancelled = true }
+  }, [sections, name])
 
   const website = menu?.website || menu?.sourceUrl || post?.website || null
   const photos = [
@@ -138,15 +196,6 @@ export default function RestaurantPage({ post, onBack }) {
           </button>
         ))}
       </div>
-
-      {tab === 'Overview' && (
-        <section className="mx-auto max-w-lg space-y-3 p-4">
-          <div className="py-2">
-            <p className="text-sm">{post?.address || post?.location || 'Address not listed'}</p>
-            {post?.hours && <p className="mt-2 text-sm">{post.hours}</p>}
-          </div>
-        </section>
-      )}
 
       {tab === 'Menu' && (
         <section className="mx-auto max-w-lg space-y-6 px-5 py-6">
@@ -220,7 +269,9 @@ export default function RestaurantPage({ post, onBack }) {
                 {open && section.items.map((item) => (
                   <div key={item.name} data-dish={item.name} className="py-4">
                     <div className="flex items-baseline justify-between gap-4">
-                      <div className="min-w-0">
+                      <div className="flex min-w-0 gap-3">
+                        <PlacePhoto src={menuPhotos[item.name] ? (String(menuPhotos[item.name]).startsWith('/') ? `${API_BASE_URL}${menuPhotos[item.name]}` : menuPhotos[item.name]) : ''} testPhoto={testPhotoFor(item.name)} className="h-14 w-14 shrink-0 rounded-xl" />
+                        <div className="min-w-0">
                         <div className="font-semibold text-[var(--ink)]">{menuTitle(item.name)}</div>
                         {cleanMenuText(item.description) && (
                           <button type="button" className={`meta mt-1 text-left ${expanded[item.name] ? '' : 'line-clamp-1'}`} aria-expanded={!!expanded[item.name]} onClick={() => setExpanded((current) => ({ ...current, [item.name]: !current[item.name] }))}>
@@ -230,10 +281,21 @@ export default function RestaurantPage({ post, onBack }) {
                         {Array.isArray(item.dietaryLabels) && item.dietaryLabels.length > 0 && (
                           <p className="meta mt-1">{item.dietaryLabels.map((tag) => tag.label).join(' · ')}</p>
                         )}
+                        </div>
                       </div>
                       <div className="shrink-0 text-right">
                         <div className="font-semibold">{formatPublishedPrice(item.price) || ''}</div>
-                        <div className="meta" title={item.community?.score != null ? 'Weighted score. People who use the whole scale count more.' : undefined}>{item.community?.score != null ? `${Number(item.community.score).toFixed(1)} · ${item.community.count}` : ''}</div>
+                        {item.community?.score != null && (
+                          <button
+                            type="button"
+                            className="meta"
+                            aria-label={`View reviews for ${menuTitle(item.name)}`}
+                            title="Weighted score. People who use the whole scale count more."
+                            onClick={() => setReviewsDish(item.name)}
+                          >
+                            {Number(item.community.score).toFixed(1)} · {item.community.count}
+                          </button>
+                        )}
                       </div>
                     </div>
                     <div className="mt-3 flex items-center gap-2">
@@ -277,21 +339,47 @@ export default function RestaurantPage({ post, onBack }) {
         </section>
       )}
 
-      {tab === 'Reviews' && (
-        <section className="p-4 space-y-2">
-          {(menu?.reviews || []).length === 0 ? (
-            <div className="py-8 text-center">
-              <p>No ratings.</p>
-              <button type="button" onClick={() => setTab('Menu')} className="btn btn-primary mt-3">Rate</button>
+      {reviewsDish && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-3">
+          <div className="surface max-h-[80vh] w-full max-w-md overflow-y-auto p-5" role="dialog" aria-label={`Reviews for ${menuTitle(reviewsDish)}`}>
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-lg font-semibold">{menuTitle(reviewsDish)}</h2>
+              <button type="button" className="btn btn-quiet" onClick={() => setReviewsDish(null)}>Close</button>
             </div>
-          ) : menu.reviews.map((review) => (
-            <article key={review.id} className="py-3">
-              <p className="font-semibold">{review.dish} · {Number(review.rating).toFixed(1)}</p>
-              <p className="meta">{review.user?.name}</p>
-              {review.note && <p className="text-sm mt-1">{review.note}</p>}
-            </article>
-          ))}
-        </section>
+            <PlacePhoto
+              src={dishPhotos[0]?.photo ? (String(dishPhotos[0].photo).startsWith('/') ? `${API_BASE_URL}${dishPhotos[0].photo}` : dishPhotos[0].photo) : ''}
+              testPhoto={testPhotoFor(reviewsDish)}
+              className="mb-3 h-40 w-full rounded-2xl"
+            />
+            {dishPhotos.filter((photo) => photo.post).map((photo) => (
+              <div key={photo.id} className="mb-3">
+                <PlacePhoto src={String(photo.photo).startsWith('/') ? `${API_BASE_URL}${photo.photo}` : photo.photo} className="h-28 w-full rounded-2xl" />
+                <div className="mt-2 flex gap-2">
+                  <button type="button" className="btn btn-quiet" aria-pressed={!!photo.liked} onClick={() => photoAction(photo, 'like')}>{photo.liked ? 'Unlike' : 'Like'} · {photo.likeCount || 0}</button>
+                  <button type="button" className="btn btn-quiet" aria-pressed={!!photo.saved} onClick={() => photoAction(photo, 'save')}>{photo.saved ? 'Unsave' : 'Save'}</button>
+                </div>
+                <form className="mt-2 flex gap-2" onSubmit={(event) => { event.preventDefault(); photoAction(photo, 'comment') }}>
+                  <input value={photoDraft} onChange={(event) => setPhotoDraft(event.target.value)} placeholder="Comment" className="field" aria-label="Comment" />
+                  <button type="submit" className="btn btn-primary">Send</button>
+                </form>
+                {photoNote && <p className="meta mt-1">{photoNote}</p>}
+              </div>
+            ))}
+            {(menu?.reviews || []).filter((review) => review.dish === reviewsDish).length === 0 ? (
+              <div className="space-y-3">
+                <p className="meta">No reviews yet.</p>
+                <button type="button" className="btn btn-primary" onClick={() => { setRatingDish(reviewsDish); setReviewsDish(null) }}>Rate</button>
+              </div>
+            ) : (menu.reviews || []).filter((review) => review.dish === reviewsDish).map((review) => (
+              <article key={review.id} className="py-3">
+                <p className="font-semibold">{Number(review.rating).toFixed(1)}</p>
+                <p className="meta">{review.user?.name || review.user?.username || 'Diner'}</p>
+                {review.note && <p className="mt-1 text-sm">{review.note}</p>}
+                {review.photo && <img src={String(review.photo).startsWith('/') ? `${API_BASE_URL}${review.photo}` : review.photo} alt="" className="mt-2 h-28 w-full rounded-2xl object-cover" />}
+              </article>
+            ))}
+          </div>
+        </div>
       )}
 
       {ratingDish && (

@@ -56,6 +56,17 @@ test('a fetched menu is cached and a failed fetch does not invent dishes', async
   const second = await service.getRestaurantMenu('Sixty Vines')
   assert.equal(second.source, 'live')
   assert.equal(calls, 1)
+  const cacheFile = path.join(service.cacheDir, 'sixty-vines.json')
+  const cached = JSON.parse((await import('fs')).readFileSync(cacheFile, 'utf8'))
+  cached.expiresAt = 0
+  ;(await import('fs')).writeFileSync(cacheFile, JSON.stringify(cached))
+  const later = await service.getRestaurantMenu('Sixty Vines')
+  assert.equal(later.source, 'live')
+  assert.equal(later.items.some((item) => item.name === 'Margherita'), true)
+  assert.equal(calls, 1)
+  const refreshed = await service.getRestaurantMenu('Sixty Vines', { force: true })
+  assert.equal(refreshed.items.some((item) => item.name === 'Margherita'), true)
+  assert.equal(calls, 2)
 
   const search = service.searchMenus({ q: 'margherita', lat: 35.2, lng: -80.84 }, { schedule: false })
   assert.equal(search.body.items[0].name, 'Margherita')

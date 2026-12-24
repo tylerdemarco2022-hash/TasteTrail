@@ -1,7 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { CRAVINGS, rankExploreDishes } from './exploreRank.js'
+import { CRAVINGS, rankExploreDishes, topChoicesTitle } from './exploreRank.js'
+import { placeMatchesCraving } from './cravingMatch.js'
+import { findMenuItems, assembleCatalog } from './menuItemFinder.js'
+import { menuTitle } from './menuPresentation.js'
 import { isUserPhoto, testPhotoFor } from './testPhoto.js'
 
 test('Explore ranks real rated dishes first and leaves unrated dishes without a score', () => {
@@ -35,10 +38,67 @@ test('test photos are watermarked and a user photo is not', () => {
   assert.match(explore, /<PhotoFeed/)
   const tabs = readFileSync(new URL('../components/BottomTabs.jsx', import.meta.url), 'utf8')
   assert.match(tabs, /label: 'Explore'/)
+  assert.match(tabs, /label: 'Discover'/)
+  assert.match(tabs, /label: 'Post'/)
+  assert.match(tabs, /label: 'Profile'/)
   assert.doesNotMatch(tabs, /label: 'Feed'/)
   assert.doesNotMatch(tabs, /label: 'Search'/)
+  const menu = readFileSync(new URL('../components/RestaurantPage.jsx', import.meta.url), 'utf8')
+  assert.doesNotMatch(menu, /'Overview'/)
+  assert.doesNotMatch(menu, /'Reviews'/)
+  assert.match(menu, /View reviews for/)
+  assert.match(menu, /No reviews yet/)
   const app = readFileSync(new URL('../App.jsx', import.meta.url), 'utf8')
   assert.match(app, /<BottomTabs/)
   assert.doesNotMatch(app, /\{!detail && \(\s*<BottomTabs/)
   assert.match(app, /path="\/" element=\{<Explore/)
+  assert.match(app, /path="\/discover" element=\{<Discover/)
+  assert.doesNotMatch(explore, />Nearby</)
+})
+
+test('clicking Sushi or Pasta shows top choices, cuisine matches, and strips a leading star', () => {
+  assert.equal(topChoicesTitle('sushi', 'Sushi'), 'Top Sushi choices')
+  assert.equal(topChoicesTitle('pasta', 'Pasta'), 'Top Pasta choices')
+  assert.equal(menuTitle('* Sleeping Beauty'), 'Sleeping Beauty')
+  assert.equal(placeMatchesCraving({ name: 'Shrimp Teriyaki Bento', restaurant: 'Cherry Sushi Bar', cuisine: 'japanese' }, 'sushi'), true)
+  assert.equal(placeMatchesCraving({ name: 'La Posta Malbec', restaurant: 'Wine Room', category: 'Wine' }, 'pasta'), false)
+
+  const catalog = assembleCatalog({
+    seeds: [{
+      name: 'Cherry Sushi Bar',
+      cuisine: 'japanese',
+      items: [
+        { name: 'Shrimp Teriyaki Bento', description: 'shrimp and rice' },
+        { name: '* Sleeping Beauty', description: 'spicy tuna' }
+      ]
+    }, {
+      name: 'Trattoria Roma',
+      cuisine: 'italian',
+      items: [
+        { name: 'Carbonara', description: 'egg and pecorino' },
+        { name: 'La Posta Malbec', description: 'Mendoza', category: 'Wine' }
+      ]
+    }]
+  })
+  const sushi = findMenuItems(catalog, { q: 'sushi', craving: '1', lat: 35.2, lng: -80.84, limit: 20 })
+  assert.equal(sushi.items.some((item) => item.name === 'Shrimp Teriyaki Bento'), true)
+  const pasta = findMenuItems(catalog, { q: 'pasta', craving: '1', lat: 35.2, lng: -80.84, limit: 20 })
+  assert.equal(pasta.items.some((item) => item.name === 'Carbonara'), true)
+  assert.equal(pasta.items.some((item) => /posta/i.test(item.name)), false)
+
+  const ranked = rankExploreDishes([
+    { dish_name: '* Sleeping Beauty', restaurant_name: 'Cherry Sushi Bar' },
+    { dish_name: 'Shrimp Teriyaki Bento', restaurant_name: 'Cherry Sushi Bar' },
+    { dish_name: 'Spicy Tuna Roll', restaurant_name: 'Cherry Sushi Bar' }
+  ], [
+    { restaurant: 'Cherry Sushi Bar', dish: 'Shrimp Teriyaki Bento', score: 8.2, count: 2 },
+    { restaurant: 'Cherry Sushi Bar', dish: 'Spicy Tuna Roll', score: 9.1, count: 4 }
+  ], 'sushi')
+  assert.deepEqual(ranked.map((dish) => dish.name), ['Spicy Tuna Roll', 'Shrimp Teriyaki Bento', '* Sleeping Beauty'])
+  assert.equal(ranked[0].score, 9.1)
+  assert.equal(ranked[2].score, null)
+
+  const explore = readFileSync(new URL('../components/Explore.jsx', import.meta.url), 'utf8')
+  assert.match(explore, /Top Sushi choices|topChoicesTitle/)
+  assert.match(explore, /#\{index \+ 1\}/)
 })

@@ -2,10 +2,34 @@ import { applyMenuCategories, STANDARD_CATEGORIES } from './menuCategories.js'
 
 const KEEP_UPPER = new Set(['BBQ', 'BLT', 'NY', 'IPA', 'PB&J', 'GF', 'V', 'VG', 'MAC', 'USDA', 'WAGYU'])
 
+const NAMED_ENTITIES = {
+  amp: '&',
+  quot: '"',
+  apos: "'",
+  lt: '<',
+  gt: '>',
+  nbsp: ' ',
+  lsquo: '‘',
+  rsquo: '’',
+  ldquo: '“',
+  rdquo: '”'
+}
+
+export function decodeMenuText(value) {
+  return String(value || '').replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (all, body) => {
+    if (body[0] === '#') {
+      const code = body[1] === 'x' || body[1] === 'X' ? Number.parseInt(body.slice(2), 16) : Number.parseInt(body.slice(1), 10)
+      return Number.isFinite(code) ? String.fromCodePoint(code) : all
+    }
+    return NAMED_ENTITIES[body.toLowerCase()] || all
+  })
+}
+
 export function cleanMenuText(value) {
-  return String(value || '')
+  return decodeMenuText(value)
     .replace(/\s+/g, ' ')
     .trim()
+    .replace(/^[*•·]+\s*/, '')
     .replace(/(?:\s*[.\-–—…·]){2,}$/g, '')
     .trim()
 }

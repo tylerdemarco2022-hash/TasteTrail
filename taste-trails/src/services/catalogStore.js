@@ -195,13 +195,13 @@ class Catalog {
   pendingNear(lat, lng, miles) {
     const deltaLat = miles / 69
     const deltaLng = miles / (69 * Math.max(0.2, Math.cos(lat * Math.PI / 180)))
-    return this.db.prepare(`SELECT id, name, website, menu_url, latitude, longitude, menu_status, last_checked_at FROM restaurants
+    return this.db.prepare(`SELECT id, name, website, menu_url, latitude, longitude, menu_status, item_count, last_checked_at FROM restaurants
       WHERE latitude BETWEEN ? AND ? AND longitude BETWEEN ? AND ?`).all(lat - deltaLat, lat + deltaLat, lng - deltaLng, lng + deltaLng)
   }
 
   allMenuItems() {
     return this.db.prepare(`SELECT i.name, i.description, i.category, i.price, i.price_text, i.source_url,
-      r.name AS restaurant, r.address, r.latitude, r.longitude, r.menu_status
+      r.name AS restaurant, r.cuisine, r.address, r.latitude, r.longitude, r.menu_status
       FROM menu_items i JOIN restaurants r ON r.id = i.restaurant_id
       WHERE r.menu_status = 'ready'`).all()
   }

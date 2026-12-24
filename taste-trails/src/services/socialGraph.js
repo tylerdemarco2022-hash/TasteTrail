@@ -703,6 +703,31 @@ export function createSocialGraph({
     return next
   }
 
+  function dishPhotos(viewerId, restaurant, dish) {
+    const place = String(restaurant || '').trim().toLowerCase()
+    const item = String(dish || '').trim().toLowerCase()
+    if (!place || !item) return { status: 400, body: { error: 'Choose a dish' } }
+    const posts = visiblePosts(viewerId)
+      .filter((post) => post.photo && String(post.restaurant || '').trim().toLowerCase() === place && String(post.dish || '').trim().toLowerCase() === item)
+      .map((post) => presentPost(post, viewerId))
+    const seen = new Set(posts.map((post) => post.photo))
+    const ratings = visibleRatings(viewerId)
+      .filter((rating) => rating.photo && String(rating.restaurant_name || '').trim().toLowerCase() === place && String(rating.dish_name || '').trim().toLowerCase() === item && !seen.has(rating.photo))
+      .map((rating) => ({
+        id: rating.id,
+        photo: rating.photo,
+        likeCount: 0,
+        liked: false,
+        saved: false,
+        commentCount: 0,
+        createdAt: rating.rated_at,
+        post: false
+      }))
+    const photos = [...posts.map((post) => ({ ...post, post: true })), ...ratings]
+      .sort((a, b) => (b.likeCount - a.likeCount) || String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
+    return { status: 200, body: { photos, top: photos[0] || null } }
+  }
+
   function decorateMenu(menu, viewerId) {
     const scores = foodScores(viewerId).body
     const byDish = new Map(scores.dishes.map((row) => [row.key, row]))
@@ -750,6 +775,11 @@ export function createSocialGraph({
     const status = payload.status === 'visited' ? 'visited' : 'want'
     const g = graph()
     const existing = g.saves.find((row) => row.userId === userId && row.kind === kind && row.name === name && row.restaurant === restaurant)
+    if (existing && kind === 'post') {
+      g.saves = g.saves.filter((row) => row !== existing)
+      save(g)
+      return { status: 200, body: { save: null, saved: false } }
+    }
     if (existing) {
       existing.status = status
       save(g)
@@ -973,6 +1003,7 @@ export function createSocialGraph({
     foodScores,
     recomputeRaterStats,
     decorateMenu,
+    dishPhotos,
     addList,
     listSaves,
     savePlace,

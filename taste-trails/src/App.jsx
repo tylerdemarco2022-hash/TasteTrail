@@ -1,8 +1,9 @@
-import React, { createContext, useEffect, useMemo, useState } from 'react'
+import React, { createContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useAuth } from './context/AuthContext'
 import Header from './components/Header'
 import BottomTabs from './components/BottomTabs'
 import Explore from './components/Explore'
+import Discover from './components/Discover'
 import { Composer } from './components/PhotoFeed'
 import ActivityList from './components/ActivityList'
 import CommunityFeed from './components/CommunityFeed'
@@ -224,13 +225,16 @@ function App() {
     }, [location.pathname, menuPost])
 
     const [composing, setComposing] = useState(false)
+    const lastListPath = useRef('/')
     const tabFromPath = (path) => {
       if (path.startsWith('/profile')) return 'profile'
+      if (path.startsWith('/discover')) return 'discover'
       return 'explore'
     }
 
     const pathFromTab = (tab) => {
       if (tab === 'profile') return '/profile'
+      if (tab === 'discover') return '/discover'
       return '/'
     }
 
@@ -257,7 +261,7 @@ function App() {
 
     const closeMenu = () => {
       setMenuPost(null)
-      navigate('/')
+      navigate(lastListPath.current || '/')
     }
 
     const detail = location.pathname.startsWith('/menu')
@@ -277,8 +281,8 @@ function App() {
           <main className="flex-1">
             <Routes>
               <Route path="/" element={<Explore onOpen={openMenu} onOpenProfile={handleOpenProfile} />} />
-              <Route path="/discover" element={<Explore onOpen={openMenu} onOpenProfile={handleOpenProfile} />} />
-              <Route path="/search" element={<Explore onOpen={openMenu} onOpenProfile={handleOpenProfile} />} />
+              <Route path="/discover" element={<Discover onOpen={openMenu} />} />
+              <Route path="/search" element={<Discover onOpen={openMenu} />} />
               <Route path="/rate" element={<RateScreen />} />
               <Route path="/community" element={<CommunityFeed posts={communityPosts} onAddComment={handleAddComment} onRestaurantClick={openMenu} />} />
               <Route path="/groups" element={<Groups />} />
@@ -299,6 +303,7 @@ function App() {
               setShowSettings(false)
               setActiveTab(tab)
               setMenuPost(null)
+              lastListPath.current = pathFromTab(tab)
               navigate(pathFromTab(tab))
             }}
           />

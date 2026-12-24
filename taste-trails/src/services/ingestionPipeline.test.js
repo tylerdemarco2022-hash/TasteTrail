@@ -77,5 +77,41 @@ test('a new location stores only sit-down restaurants whose menus were published
   assert.equal(menu.items.some((item) => item.name === 'Margherita' && item.price === 16), true)
   assert.equal(pipeline.menuFor("McDonald's"), null)
   assert.equal(calls.some((url) => url.includes('empty.test')), true)
+  const menuFetches = calls.filter((url) => url.includes('realbistro.test') && !url.includes('robots')).length
+  pipeline.catalog.db.prepare('UPDATE restaurants SET last_checked_at = 0').run()
+  await pipeline.nearby({ lat: 35.2271, lng: -80.8431, radius: 3 })
+  await pipeline.drain({ timeoutMs: 20000 })
+  const laterFetches = calls.filter((url) => url.includes('realbistro.test') && !url.includes('robots')).length
+  assert.equal(laterFetches, menuFetches)
+  const saved = pipeline.menuFor('Real Bistro')
+  assert.equal(saved.name, 'Real Bistro')
+  assert.equal(saved.items.some((item) => item.name === 'Margherita'), true)
+  pipeline.stop()
+})
+
+test('a saved menu is returned again without scraping, and a name-only dish stays unpriced', async () => {
+  const dbPath = path.join(mkdtempSync(path.join(tmpdir(), 'taste-saved-')), 'catalog.sqlite')
+  let fetches = 0
+  const pipeline = createIngestionPipeline({
+    dbPath,
+    importSaved: false,
+    hostDelayMs: 0,
+    fetchImpl: async () => {
+      fetches += 1
+      return { ok: false, status: 500, text: async () => '', headers: { get: () => 'text/html' }, arrayBuffer: async () => Buffer.from('') }
+    }
+  })
+  const saved = pipeline.rememberMenu('Corner Kitchen', {
+    items: [{ name: 'Tomato Soup' }, { name: 'Grilled Cheese' }, { name: 'Apple Cake' }],
+    sourceUrl: 'https://corner.test/menu',
+    website: 'https://corner.test/'
+  })
+  assert.equal(saved.name, 'Corner Kitchen')
+  assert.deepEqual(saved.items.map((item) => item.name), ['Tomato Soup', 'Grilled Cheese', 'Apple Cake'])
+  assert.equal(saved.items[0].price, null)
+  const again = pipeline.menuFor('Corner Kitchen')
+  assert.equal(again.items[1].name, 'Grilled Cheese')
+  assert.equal(again.items[1].price, null)
+  assert.equal(fetches, 0)
   pipeline.stop()
 })
