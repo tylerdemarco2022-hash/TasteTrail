@@ -1,20 +1,36 @@
+import { cleanMenuText, isMenuHeading, isPresentableDish } from './menuPresentation.js'
+
 const CRAVING_PLACES = {
-  burger: ['burger', 'burgers', 'american'],
+  burger: ['burger', 'burgers'],
   pasta: ['pasta', 'italian'],
   sushi: ['sushi', 'japanese'],
   taco: ['taco', 'tacos', 'mexican', 'taqueria'],
-  steak: ['steak', 'steakhouse', 'steak house'],
-  seafood: ['seafood', 'oyster', 'fish'],
+  steak: ['steak', 'steakhouse'],
+  seafood: ['seafood'],
   chicken: ['chicken'],
   salad: ['salad', 'salads'],
-  pizza: ['pizza', 'pizzeria', 'italian'],
-  dessert: ['dessert', 'desserts', 'bakery', 'ice cream', 'gelato']
+  pizza: ['pizza', 'pizzeria'],
+  dessert: ['dessert', 'desserts', 'bakery']
 }
 
-const DRINK = /\b(wine|wines|beer|beers|cocktail|cocktails|spirits|sake|prosecco|champagne|malbec|cabernet|chardonnay|pinot|merlot|riesling|sauvignon|coffee|espresso|americano|latte|cappuccino|tea|soda|juice)\b/i
+const DISH_PATTERNS = {
+  burger: /\b(burgers?|cheeseburgers?)\b/,
+  pasta: /\b(pasta|ziti|spaghetti|fettuccine|fettucine|penne|rigatoni|ravioli|lasagna|lasagne|linguine|gnocchi|carbonara|bolognese|alfredo|manicotti|tortellini|cavatappi|pappardelle|tagliatelle|mac(?:aroni)?(?:\s*(?:and|n)\s*|\s*&\s*)cheese)\b/,
+  sushi: /\b(sushi|sashimi|nigiri|poke|chirashi)\b/,
+  taco: /\b(tacos?)\b/,
+  steak: /\b(steaks?|ribeye|rib eye|filet|sirloin|wagyu)\b/,
+  seafood: /\b(seafood|salmon|shrimp|prawn|fish|tuna|crab|lobster|oyster|scallop|calamari|cod|halibut|mussel|clam)\b/,
+  chicken: /\b(chicken)\b/,
+  salad: /\b(salads?)\b/,
+  pizza: /\b(pizzas?)\b/,
+  dessert: /\b(desserts?|cakes?|brownies?|ice cream|gelato|cheesecake|pies?|cobbler|tiramisu|cookie|cookies)\b/
+}
+
+const DRINK = /\b(wine|wines|beer|beers|cocktail|cocktails|spirits|sake|prosecco|champagne|malbec|cabernet|chardonnay|pinot|merlot|riesling|sauvignon|coffee|espresso|americano|latte|cappuccino|tea|soda|juice|vodka|gin|rum|whiskey|whisky|scotch|tequila|spritz|martini)\b/i
+const DRINK_CATEGORY = /\b(wine|wines|beer|beers|cocktail|cocktails|spirits|sake|beverage|beverages|drink|drinks|vodka|scotch|coffee|tea)\b/i
 
 function fold(value) {
-  return String(value || '')
+  return cleanMenuText(value)
     .toLowerCase()
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
@@ -24,21 +40,39 @@ function fold(value) {
 
 export function cravingKey(query) {
   const key = fold(query)
-  if (CRAVING_PLACES[key]) return key
+  if (CRAVING_PLACES[key] || DISH_PATTERNS[key]) return key
   const singular = key.endsWith('s') ? key.slice(0, -1) : key
-  return CRAVING_PLACES[singular] ? singular : ''
+  return (CRAVING_PLACES[singular] || DISH_PATTERNS[singular]) ? singular : ''
 }
 
 export function isDrinkItem(item) {
-  return DRINK.test(`${item?.category || ''} ${item?.name || item?.dish_name || ''}`)
+  const name = cleanMenuText(item?.name || item?.dish_name || '')
+  const category = cleanMenuText(item?.category || '')
+  if (DRINK.test(`${category} ${name}`)) return true
+  if (DRINK_CATEGORY.test(category)) return true
+  if (/^(red|white|rose)$/i.test(category)) return true
+  if (/^\d{4}\b/.test(name)) return true
+  return false
+}
+
+function sushiSpot(item) {
+  const hay = fold(`${item?.restaurant || item?.restaurant_name || ''} ${item?.cuisine || ''}`)
+  return /\b(sushi|japanese)\b/.test(hay)
+}
+
+export function dishMatchesCraving(item, query) {
+  const key = cravingKey(query)
+  if (!key || !isPresentableDish(item) || isDrinkItem(item)) return false
+  const text = fold(`${item?.name || item?.dish_name || ''} ${item?.category || ''}`)
+  if (!text) return false
+  if (DISH_PATTERNS[key]?.test(text)) return true
+  if (key === 'sushi' && sushiSpot(item) && /\b(bento|maki|rolls?)\b/.test(text)) return true
+  if (key === 'sushi' && /\brolls?\b/.test(text) && /\b(sushi|sashimi|nigiri|maki|tuna|salmon|eel|avocado|cucumber|spicy)\b/.test(text)) return true
+  return false
 }
 
 export function placeMatchesCraving(item, query) {
-  const key = cravingKey(query)
-  if (!key || isDrinkItem(item)) return false
-  const haystack = fold(`${item?.restaurant || item?.restaurant_name || ''} ${item?.cuisine || ''}`)
-  if (!haystack) return false
-  return CRAVING_PLACES[key].some((token) => haystack.split(' ').includes(token) || haystack.includes(token))
+  return dishMatchesCraving(item, query)
 }
 
 export function cravingTitle(query, label) {

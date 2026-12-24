@@ -23,7 +23,7 @@ test('fuzzy search ranks the matching dish and tolerates a typo', () => {
   assert.equal(typo.items[0].restaurant.name, "Angeline's")
 
   const exact = findMenuItems(catalog, { q: 'tuna crudo', ...uptown, limit: 5 })
-  assert.equal(exact.items[0].name, 'TUNA CRUDO*')
+  assert.equal(exact.items[0].name, 'Tuna Crudo*')
   assert.equal(exact.items[0].restaurant.name, 'Sixty Vines')
   const constance = exact.items.find((item) => item.restaurant.name === 'Restaurant Constance')
   assert.equal(constance.name, 'Ahi Tuna Crudo*')

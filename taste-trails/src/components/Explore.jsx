@@ -15,7 +15,7 @@ function photoSrc(src) {
 export default function Explore({ onOpen, onOpenProfile }) {
   const [query, setQuery] = useState('')
   const [active, setActive] = useState('')
-  const [available, setAvailable] = useState([])
+  const [available] = useState(CRAVINGS)
   const [dishes, setDishes] = useState([])
   const [scores, setScores] = useState([])
   const [loading, setLoading] = useState(false)
@@ -28,20 +28,6 @@ export default function Explore({ onOpen, onOpenProfile }) {
       .then((res) => res.ok ? res.json() : { dishes: [] })
       .then((data) => setScores(Array.isArray(data.dishes) ? data.dishes : []))
       .catch(() => setScores([]))
-  }, [])
-
-  useEffect(() => {
-    let cancelled = false
-    Promise.all(CRAVINGS.map(async (craving) => {
-      const res = await fetch(`${API_BASE_URL}/api/search-dishes?q=${encodeURIComponent(craving.q)}&craving=1&limit=8`)
-      const data = await res.json().catch(() => ({}))
-      return res.ok && Array.isArray(data.results) && data.results.length ? craving : null
-    })).then((rows) => {
-      if (!cancelled) setAvailable(rows.filter(Boolean))
-    }).catch(() => {
-      if (!cancelled) setAvailable([])
-    })
-    return () => { cancelled = true }
   }, [])
 
   useEffect(() => {

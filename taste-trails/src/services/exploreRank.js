@@ -1,5 +1,5 @@
-import { cleanMenuText, menuTitle } from './menuPresentation.js'
-import { cravingKey, cravingTitle } from './cravingMatch.js'
+import { cleanMenuText, isPresentableDish, menuTitle } from './menuPresentation.js'
+import { cravingKey, cravingTitle, dishMatchesCraving, isDrinkItem } from './cravingMatch.js'
 
 function keyFor(restaurant, dish) {
   return `${String(restaurant || '').trim().toLowerCase()}|${String(dish || '').trim().toLowerCase()}`
@@ -10,14 +10,7 @@ function sortName(name) {
 }
 
 function nameHitsCraving(dish, query) {
-  const key = cravingKey(query)
-  if (!key) return 0
-  const text = `${dish.name || ''} ${dish.category || ''}`.toLowerCase()
-  if (text.includes(key)) return 1
-  if (key === 'pasta' && /\b(spaghetti|ravioli|lasagna|lasagne|linguine|penne|fettuccine|gnocchi|carbonara)\b/.test(text)) return 1
-  if (key === 'sushi' && /\b(sashimi|nigiri|maki|roll)\b/.test(text)) return 1
-  if (key === 'taco' && /\btacos?\b/.test(text)) return 1
-  return 0
+  return dishMatchesCraving(dish, query) ? 1 : 0
 }
 
 export function rankExploreDishes(dishes, scores, query = '') {
@@ -25,23 +18,27 @@ export function rankExploreDishes(dishes, scores, query = '') {
   for (const row of Array.isArray(scores) ? scores : []) {
     if (row?.score == null || !row.dish) continue
     byKey.set(keyFor(row.restaurant, row.dish), row)
+    byKey.set(keyFor(row.restaurant, cleanMenuText(row.dish)), row)
   }
+  const craving = cravingKey(query)
   return (Array.isArray(dishes) ? dishes : [])
     .filter((dish) => dish?.name || dish?.dish_name)
     .map((dish) => {
-      const name = dish.dish_name || dish.name
-      const restaurant = dish.restaurant_name || dish.restaurant?.name || dish.restaurant || ''
-      const scored = byKey.get(keyFor(restaurant, name)) || byKey.get(keyFor(restaurant, cleanMenuText(name)))
+      const name = menuTitle(dish.dish_name || dish.name)
+      const restaurant = menuTitle(dish.restaurant_name || dish.restaurant?.name || dish.restaurant || '')
+      const category = cleanMenuText(dish.category || '')
+      const scored = byKey.get(keyFor(restaurant, name)) || byKey.get(keyFor(dish.restaurant_name || dish.restaurant?.name || dish.restaurant || '', dish.dish_name || dish.name))
       return {
         name,
         restaurant,
         cuisine: dish.cuisine || '',
-        category: dish.category || '',
+        category,
         price: dish.price ?? null,
         score: scored?.score ?? null,
         count: scored?.count ?? 0
       }
     })
+    .filter((dish) => isPresentableDish(dish) && !(craving && (isDrinkItem(dish) || !dishMatchesCraving(dish, query))))
     .sort((a, b) => {
       const aRated = a.score != null
       const bRated = b.score != null

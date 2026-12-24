@@ -6,6 +6,7 @@ import Explore from './components/Explore'
 import Discover from './components/Discover'
 import { Composer } from './components/PhotoFeed'
 import ActivityList from './components/ActivityList'
+import Activity from './components/Activity'
 import CommunityFeed from './components/CommunityFeed'
 import Groups from './components/Groups'
 import Profile from './components/Profile'
@@ -19,6 +20,7 @@ import Onboarding from './components/Onboarding'
 import UserProfile from './components/UserProfile'
 import { posts as seedPosts, users as seedUsers, restaurants as seedRestaurants } from './data'
 import { HashRouter as Router, Routes, Route, Navigate, useParams, useLocation, useNavigate } from 'react-router-dom';
+import { API_BASE_URL } from './config/api'
 import ErrorBoundary from './components/ErrorBoundary';
 import {
   applyThemeToDocument,
@@ -59,6 +61,7 @@ function App() {
     try { return localStorage.getItem('tastetrails-intro-seen') !== '1' } catch { return false }
   })
   const [activeTab, setActiveTab] = useState('discover')
+  const [activityUnread, setActivityUnread] = useState(false)
   const [demoError, setDemoError] = useState('')
   const [demoPending, setDemoPending] = useState(() => isDemoPath())
   const [menuPost, setMenuPost] = useState(null)
@@ -108,6 +111,28 @@ function App() {
     window.addEventListener('themeChanged', applyCurrentTheme)
     return () => window.removeEventListener('themeChanged', applyCurrentTheme)
   }, [activeProfileId])
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setActivityUnread(false)
+      return undefined
+    }
+    let cancelled = false
+    const load = () => {
+      const token = localStorage.getItem('access_token')
+      fetch(`${API_BASE_URL}/api/activity`, { headers: { Authorization: `Bearer ${token || ''}` } })
+        .then((res) => res.ok ? res.json() : { unread: 0 })
+        .then((data) => { if (!cancelled) setActivityUnread(Number(data.unread) > 0) })
+        .catch(() => {})
+    }
+    load()
+    const clear = () => setActivityUnread(false)
+    window.addEventListener('activityViewed', clear)
+    return () => {
+      cancelled = true
+      window.removeEventListener('activityViewed', clear)
+    }
+  }, [isAuthenticated])
 
   const myPosts = useMemo(
     () => communityPosts.filter((p) => p?.userId === activeProfileId || p?.user_id === activeProfileId),
@@ -274,12 +299,14 @@ function App() {
     const lastListPath = useRef('/')
     const tabFromPath = (path) => {
       if (path.startsWith('/profile')) return 'profile'
+      if (path.startsWith('/activity')) return 'activity'
       if (path.startsWith('/explore')) return 'explore'
       return 'discover'
     }
 
     const pathFromTab = (tab) => {
       if (tab === 'profile') return '/profile'
+      if (tab === 'activity') return '/activity'
       if (tab === 'explore') return '/explore'
       return '/'
     }
@@ -329,6 +356,7 @@ function App() {
               <Route path="/" element={<Discover onOpen={openMenu} />} />
               <Route path="/discover" element={<Discover onOpen={openMenu} />} />
               <Route path="/explore" element={<Explore onOpen={openMenu} onOpenProfile={handleOpenProfile} />} />
+              <Route path="/activity" element={<Activity onOpenProfile={handleOpenProfile} />} />
               <Route path="/search" element={<Discover onOpen={openMenu} />} />
               <Route path="/demo" element={<Navigate to="/" replace />} />
               <Route path="/rate" element={<RateScreen />} />
@@ -342,6 +370,7 @@ function App() {
 
           <BottomTabs
             active={detail ? '' : activeTab}
+            unread={activityUnread && activeTab !== 'activity'}
             onTabClick={(tab) => {
               if (tab === 'post') {
                 setShowSettings(false)

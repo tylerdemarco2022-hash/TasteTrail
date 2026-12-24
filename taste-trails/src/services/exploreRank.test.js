@@ -40,10 +40,12 @@ test('test photos are watermarked and a user photo is not', () => {
   assert.match(tabs, /label: 'Explore'/)
   assert.match(tabs, /label: 'Discover'/)
   assert.match(tabs, /label: 'Post'/)
+  assert.match(tabs, /label: 'Activity'/)
   assert.match(tabs, /label: 'Profile'/)
   assert.ok(tabs.indexOf("id: 'discover'") < tabs.indexOf("id: 'explore'"))
   assert.ok(tabs.indexOf("id: 'explore'") < tabs.indexOf("id: 'post'"))
-  assert.ok(tabs.indexOf("id: 'post'") < tabs.indexOf("id: 'profile'"))
+  assert.ok(tabs.indexOf("id: 'post'") < tabs.indexOf("id: 'activity'"))
+  assert.ok(tabs.indexOf("id: 'activity'") < tabs.indexOf("id: 'profile'"))
   assert.doesNotMatch(tabs, /label: 'Feed'/)
   assert.doesNotMatch(tabs, /label: 'Search'/)
   const menu = readFileSync(new URL('../components/RestaurantPage.jsx', import.meta.url), 'utf8')
@@ -57,6 +59,7 @@ test('test photos are watermarked and a user photo is not', () => {
   assert.match(app, /useState\('discover'\)/)
   assert.match(app, /path="\/" element=\{<Discover/)
   assert.match(app, /path="\/explore" element=\{<Explore/)
+  assert.match(app, /path="\/activity" element=\{<Activity/)
   assert.match(app, /path="\/discover" element=\{<Discover/)
   assert.match(app, /path="\/demo" element=\{<Navigate to="\/" replace \/>\}/)
   assert.match(app, /loginDemo/)
@@ -111,11 +114,46 @@ test('clicking Sushi or Pasta shows top choices, cuisine matches, and strips a l
     { restaurant: 'Cherry Sushi Bar', dish: 'Shrimp Teriyaki Bento', score: 8.2, count: 2 },
     { restaurant: 'Cherry Sushi Bar', dish: 'Spicy Tuna Roll', score: 9.1, count: 4 }
   ], 'sushi')
-  assert.deepEqual(ranked.map((dish) => dish.name), ['Spicy Tuna Roll', 'Shrimp Teriyaki Bento', '* Sleeping Beauty'])
+  assert.deepEqual(ranked.map((dish) => dish.name), ['Spicy Tuna Roll', 'Shrimp Teriyaki Bento'])
   assert.equal(ranked[0].score, 9.1)
-  assert.equal(ranked[2].score, null)
+  assert.equal(menuTitle('* Sleeping Beauty'), 'Sleeping Beauty')
 
   const explore = readFileSync(new URL('../components/Explore.jsx', import.meta.url), 'utf8')
   assert.match(explore, /Top Sushi choices|topChoicesTitle/)
   assert.match(explore, /#\{index \+ 1\}/)
+  assert.match(explore, /useState\(CRAVINGS\)/)
+  assert.doesNotMatch(explore, /Promise\.all\(CRAVINGS\.map/)
+})
+
+test('cleaned names drop entities and headings, and pasta ignores calamari at an Italian restaurant', () => {
+  assert.equal(menuTitle('Mac &amp; cheese &quot;special&quot; &#39;pie&#39;'), 'Mac & cheese "special" \'pie\'')
+  assert.equal(menuTitle('CAFF&Egrave; AMERICANO'), 'Caffè Americano')
+  assert.equal(menuTitle('<b>Baked Ziti</b>'), 'Baked Ziti')
+  const catalog = assembleCatalog({
+    seeds: [{
+      name: 'Trattoria Roma',
+      cuisine: 'italian',
+      items: [
+        { name: 'Baked Ziti', category: 'Pasta' },
+        { name: 'Calamari Fritté', category: 'Starters' },
+        { name: 'Snacks & Salads', category: 'Snacks & Salads' },
+        { name: 'House Cabernet', category: 'Wine' },
+        { name: '&lsquo;NDUJA E SALSICCIA', category: 'Pasta' }
+      ]
+    }]
+  })
+  const pasta = findMenuItems(catalog, { q: 'pasta', craving: '1', lat: 35.2, lng: -80.84, limit: 20 })
+  assert.equal(pasta.items.some((item) => item.name === 'Baked Ziti'), true)
+  assert.equal(pasta.items.some((item) => /calamari/i.test(item.name)), false)
+  assert.equal(pasta.items.some((item) => /snacks/i.test(item.name)), false)
+  assert.equal(pasta.items.some((item) => /cabernet/i.test(item.name)), false)
+  assert.equal(pasta.items.some((item) => /nduja/i.test(item.name)), true)
+  const ranked = rankExploreDishes([
+    { dish_name: 'Baked Ziti', restaurant_name: 'Trattoria Roma', category: 'Pasta', cuisine: 'italian' },
+    { dish_name: 'Calamari Fritté', restaurant_name: 'Trattoria Roma', category: 'Starters', cuisine: 'italian' },
+    { dish_name: 'Snacks & Salads', restaurant_name: 'Trattoria Roma', category: 'Menu' },
+    { dish_name: 'House Cabernet', restaurant_name: 'Trattoria Roma', category: 'Wine' }
+  ], [], 'pasta')
+  assert.equal(ranked.some((dish) => dish.name === 'Baked Ziti'), true)
+  assert.equal(ranked.some((dish) => /calamari|snacks|cabernet/i.test(dish.name)), false)
 })

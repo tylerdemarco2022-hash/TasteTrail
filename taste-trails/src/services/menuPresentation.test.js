@@ -31,6 +31,8 @@ test('menu text drops leaders and all-caps names become title case', () => {
   assert.equal(menuTitle('* Sleeping Beauty'), 'Sleeping Beauty')
   assert.equal(menuTitle('* SLEEPING BEAUTY'), 'Sleeping Beauty')
   assert.equal(cleanMenuText('Mac &amp; cheese &quot;special&quot; &#39;pie&#39;'), 'Mac & cheese "special" \'pie\'')
+  assert.equal(cleanMenuText('Caff&egrave;&nbsp;latte'), 'Caffè latte')
+  assert.equal(cleanMenuText('<span>Baked&nbsp;Ziti</span>'), 'Baked Ziti')
   assert.equal(menuTitle('SAUTÉED VEGETABLES'), 'Sautéed Vegetables')
   assert.equal(formatPublishedPrice(null), null)
   assert.equal(formatPublishedPrice(''), null)

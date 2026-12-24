@@ -150,6 +150,12 @@ router.get('/activity', async (req, res) => {
   return send(res, getSocialGraph().listNotifications(viewer.id))
 })
 
+router.post('/activity/read', async (req, res) => {
+  const viewer = await viewerFrom(req, res, { required: true })
+  if (!viewer) return
+  return send(res, getSocialGraph().markNotificationsRead(viewer.id))
+})
+
 router.post('/posts/:id/like', async (req, res) => {
   const viewer = await viewerFrom(req, res, { required: true })
   if (!viewer) return

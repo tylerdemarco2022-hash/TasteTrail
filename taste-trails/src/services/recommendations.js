@@ -1,5 +1,5 @@
-import { cravingKey, isDrinkItem, placeMatchesCraving } from './cravingMatch.js'
-import { cleanMenuText, menuTitle } from './menuPresentation.js'
+import { cravingKey, dishMatchesCraving, isDrinkItem } from './cravingMatch.js'
+import { cleanMenuText, isPresentableDish, menuTitle } from './menuPresentation.js'
 
 export const SPONSORED_SLOT = {
   kind: 'sponsored',
@@ -44,12 +44,13 @@ function isDrinkRecommendation(item) {
 
 function catalogDish(item) {
   const name = menuTitle(cleanMenuText(item?.name || item?.dish_name || ''))
-  const restaurant = String(item?.restaurant || item?.restaurant_name || '').trim()
-  if (!name || !restaurant || isDrinkRecommendation({ name, category: item?.category })) return null
+  const restaurant = menuTitle(item?.restaurant || item?.restaurant_name || '')
+  const category = cleanMenuText(item?.category || '')
+  if (!name || !restaurant || !isPresentableDish({ name }) || isDrinkRecommendation({ name, category })) return null
   return {
     name,
     restaurant,
-    category: item.category || '',
+    category,
     cuisine: item.cuisine || '',
     price: item.price ?? null,
     address: item.address || null,
@@ -121,7 +122,7 @@ function tasteScore(item, taste) {
   if (taste.restaurants.has(fold(item.restaurant))) score += 2
   for (const craving of taste.cravings) {
     const hay = fold(`${item.name} ${item.category}`)
-    if (hay.includes(craving) || placeMatchesCraving(item, craving)) score += 3
+    if (hay.includes(craving) || dishMatchesCraving(item, craving)) score += 3
   }
   return score
 }

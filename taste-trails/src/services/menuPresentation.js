@@ -12,26 +12,119 @@ const NAMED_ENTITIES = {
   lsquo: '‘',
   rsquo: '’',
   ldquo: '“',
-  rdquo: '”'
+  rdquo: '”',
+  sbquo: '‚',
+  bdquo: '„',
+  hellip: '…',
+  mdash: '—',
+  ndash: '–',
+  egrave: 'è',
+  eacute: 'é',
+  ecirc: 'ê',
+  agrave: 'à',
+  aacute: 'á',
+  acirc: 'â',
+  ntilde: 'ñ',
+  ograve: 'ò',
+  oacute: 'ó',
+  ocirc: 'ô',
+  ugrave: 'ù',
+  uacute: 'ú',
+  ccedil: 'ç',
+  iacute: 'í',
+  iuml: 'ï'
 }
 
+const SECTION_HEADINGS = new Set([
+  'snacks salads',
+  'snacks and salads',
+  'appetizers',
+  'appetizer',
+  'starters',
+  'starter',
+  'entrees',
+  'entree',
+  'sides',
+  'side',
+  'desserts',
+  'dessert',
+  'cocktails',
+  'cocktail',
+  'drinks',
+  'drink',
+  'wine list',
+  'wines',
+  'wine',
+  'menu',
+  'menus',
+  'salads',
+  'pasta',
+  'sushi',
+  'beverages',
+  'beverage',
+  'soups',
+  'soup',
+  'mains',
+  'specials',
+  'small plates',
+  'shareables',
+  'sharables'
+])
+
 export function decodeMenuText(value) {
-  return String(value || '').replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (all, body) => {
-    if (body[0] === '#') {
-      const code = body[1] === 'x' || body[1] === 'X' ? Number.parseInt(body.slice(2), 16) : Number.parseInt(body.slice(1), 10)
-      return Number.isFinite(code) ? String.fromCodePoint(code) : all
-    }
-    return NAMED_ENTITIES[body.toLowerCase()] || all
-  })
+  let text = String(value || '')
+  for (let i = 0; i < 3; i += 1) {
+    const next = text.replace(/&(#x?[0-9a-f]+|[a-z]+);/gi, (all, body) => {
+      if (body[0] === '#') {
+        const code = body[1] === 'x' || body[1] === 'X' ? Number.parseInt(body.slice(2), 16) : Number.parseInt(body.slice(1), 10)
+        return Number.isFinite(code) ? String.fromCodePoint(code) : all
+      }
+      return NAMED_ENTITIES[body.toLowerCase()] || all
+    })
+    if (next === text) break
+    text = next
+  }
+  return text
 }
 
 export function cleanMenuText(value) {
   return decodeMenuText(value)
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/\/\*[\s\S]*?\*\//g, ' ')
+    .replace(/<[^>]+>/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
-    .replace(/^[*•·]+\s*/, '')
+    .replace(/^[*•·\-]+\s*/, '')
     .replace(/(?:\s*[.\-–—…·]){2,}$/g, '')
     .trim()
+}
+
+function headingKey(value) {
+  return cleanMenuText(value)
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/&/g, ' and ')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+}
+
+export function isMenuHeading(value) {
+  const key = headingKey(value)
+  return Boolean(key) && SECTION_HEADINGS.has(key)
+}
+
+export function isCodeArtifact(value) {
+  const text = String(value || '')
+  return /<\/?[a-z][\s\S]*>/i.test(text) || /\b(function|var|const|let)\b\s*[\w$]*\s*\(/.test(text) || /[{}]/.test(text)
+}
+
+export function isPresentableDish(item) {
+  const name = cleanMenuText(item?.name || item?.dish_name || item || '')
+  if (!name || isMenuHeading(name) || isCodeArtifact(item?.name || item?.dish_name || item || '')) return false
+  if (/^\(na\)\b/i.test(name)) return false
+  return true
 }
 
 function titleToken(token) {
@@ -51,7 +144,7 @@ function titleToken(token) {
 export function menuTitle(value) {
   const cleaned = cleanMenuText(value)
   const letters = cleaned.replace(/[^\p{L}]/gu, '')
-  if (!letters || letters !== letters.toUpperCase()) return cleaned
+  if (!letters || /[a-z]/.test(cleaned)) return cleaned
   return cleaned.split(/(\s+|\/)/).map((part) => (/^\s+$/.test(part) || part === '/' ? part : titleToken(part))).join('')
 }
 

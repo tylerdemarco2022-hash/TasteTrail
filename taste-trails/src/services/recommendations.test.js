@@ -9,7 +9,9 @@ const catalog = [
   { name: 'Smash Burger', restaurant: 'Oak Grill', category: 'Burgers', cuisine: 'American', price: 16, latitude: 35.226, longitude: -80.842 },
   { name: 'House Salad', restaurant: 'Oak Grill', category: 'Salads', cuisine: 'American', price: null, latitude: 35.226, longitude: -80.842 },
   { name: 'Cabernet', restaurant: 'Oak Grill', category: 'Wine', cuisine: 'American', price: 12, latitude: 35.226, longitude: -80.842 },
-  { name: 'Aberfeldy 12yr', restaurant: 'Oak Grill', category: 'Scotch', cuisine: 'American', price: 18, latitude: 35.226, longitude: -80.842 }
+  { name: 'Aberfeldy 12yr', restaurant: 'Oak Grill', category: 'Scotch', cuisine: 'American', price: 18, latitude: 35.226, longitude: -80.842 },
+  { name: 'Snacks & Salads', restaurant: 'Oak Grill', category: 'Snacks & Salads', cuisine: 'American', price: null, latitude: 35.226, longitude: -80.842 },
+  { name: 'Aperol Spritz', restaurant: 'Oak Grill', category: 'Cocktails', cuisine: 'American', price: 14, latitude: 35.226, longitude: -80.842 }
 ]
 
 test('recommendations follow rated cuisines and never invent a dish, price, or rating', () => {
@@ -25,6 +27,8 @@ test('recommendations follow rated cuisines and never invent a dish, price, or r
   assert.equal(result.items.every((item) => catalog.some((row) => row.name === item.name && row.restaurant === item.restaurant)), true)
   assert.equal(result.items.some((item) => item.name === 'Cabernet'), false)
   assert.equal(result.items.some((item) => item.name === 'Aberfeldy 12yr'), false)
+  assert.equal(result.items.some((item) => item.name === 'Snacks & Salads'), false)
+  assert.equal(result.items.some((item) => item.name === 'Aperol Spritz'), false)
   const nigiri = result.items.find((item) => item.name === 'Tuna Nigiri')
   assert.equal(nigiri.score, 8.6)
   assert.equal(nigiri.price, 8)

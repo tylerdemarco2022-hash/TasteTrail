@@ -1,5 +1,5 @@
 import { dietaryProfile } from './menuItemFinder.js'
-import { groupPublishedSections } from './menuPresentation.js'
+import { cleanMenuText, groupPublishedSections, isPresentableDish, menuTitle } from './menuPresentation.js'
 import { isQuickService } from './restaurantEligibility.js'
 import { validatedImage } from './restaurantPhotos.js'
 import { getNodeMenuCatalog } from './menuCatalogNode.js'
@@ -383,7 +383,7 @@ export function createIngestionPipeline(options = {}) {
     const photo = row.photo_url ? { url: row.photo_url, source: row.photo_source || 'website', attribution: row.photo_attribution || null } : null
     return {
       id: `catalog-${row.id}`,
-      name: row.name,
+      name: menuTitle(row.name) || row.name,
       address: row.address,
       city: row.city || null,
       neighborhood: row.neighborhood || row.city || null,
@@ -478,20 +478,20 @@ export function createIngestionPipeline(options = {}) {
     const items = catalog.itemsFor(row.id).map((item) => {
       const profile = dietaryProfile(item.name, item.description || '')
       return {
-        name: item.name,
-        description: item.description || '',
-        category: item.category,
+        name: menuTitle(item.name),
+        description: cleanMenuText(item.description || ''),
+        category: cleanMenuText(item.category || ''),
         price: publishedPrice(item),
         sourceUrl: item.source_url || row.source_url,
         dietaryLabels: profile.labels
       }
-    })
+    }).filter((item) => isPresentableDish(item))
     if (items.length < 3) return null
     let host = 'the restaurant site'
     try { host = new URL(row.source_url || row.website).host } catch { host = 'the restaurant site' }
     const day = String(row.fetched_at || '').slice(0, 10)
     return {
-      name: row.name,
+      name: menuTitle(row.name) || row.name,
       address: row.address || null,
       city: row.city || null,
       neighborhood: row.neighborhood || row.city || null,
@@ -508,12 +508,12 @@ export function createIngestionPipeline(options = {}) {
   }
 
   function searchItems() {
-    return catalog.allMenuItems().map((item) => ({
-      name: item.name,
-      description: item.description || '',
-      category: item.category,
+    return catalog.allMenuItems().filter((item) => isPresentableDish(item)).map((item) => ({
+      name: menuTitle(item.name),
+      description: cleanMenuText(item.description || ''),
+      category: cleanMenuText(item.category || ''),
       price: publishedPrice(item),
-      restaurant: item.restaurant,
+      restaurant: menuTitle(item.restaurant) || item.restaurant,
       cuisine: item.cuisine || null,
       address: item.address,
       latitude: item.latitude,

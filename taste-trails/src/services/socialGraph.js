@@ -516,9 +516,30 @@ export function createSocialGraph({
       .slice(0, 40)
       .map((row) => {
         const actor = userById(row.actorId)
-        return { ...row, actor: actor ? { id: actor.id, name: actor.name || 'User', username: usernameFor(actor) } : null }
+        const post = row.postId ? graph().posts.find((item) => item.id === row.postId) : null
+        return {
+          ...row,
+          actor: actor ? { id: actor.id, name: actor.name || 'User', username: usernameFor(actor), avatar: actor.avatar || null } : null,
+          photo: post?.thumb || post?.photo || null,
+          dish: post?.dish || null,
+          restaurant: post?.restaurant || null
+        }
       })
-    return { status: 200, body: { notifications: items } }
+    return { status: 200, body: { notifications: items, unread: items.filter((row) => !row.read).length } }
+  }
+
+  function markNotificationsRead(viewerId) {
+    if (!viewerId) return { status: 401, body: { error: 'Sign in required' } }
+    const g = graph()
+    let changed = false
+    for (const row of g.notifications) {
+      if (row.userId === viewerId && !row.read) {
+        row.read = true
+        changed = true
+      }
+    }
+    if (changed) save(g)
+    return { status: 200, body: { ok: true } }
   }
 
   function notify(g, { userId, type, actorId, postId, text }) {
@@ -1020,6 +1041,7 @@ export function createSocialGraph({
     deletePost,
     reportPost,
     listNotifications,
+    markNotificationsRead,
     purge,
     clearOwn,
     canView

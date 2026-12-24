@@ -1,7 +1,7 @@
 import { haversine } from '../utils/distance.js'
 import { DIETARY_FILTERS } from './restaurantMeta.js'
-import { decodeMenuText } from './menuPresentation.js'
-import { cravingKey, placeMatchesCraving } from './cravingMatch.js'
+import { cleanMenuText, decodeMenuText, isPresentableDish, menuTitle } from './menuPresentation.js'
+import { cravingKey, dishMatchesCraving, isDrinkItem } from './cravingMatch.js'
 
 const DIETARY_KEYS = new Set(DIETARY_FILTERS.map((entry) => entry.key))
 
@@ -149,10 +149,10 @@ export function dietaryProfile(name = '', description = '') {
 
 function normalizeRawItem(raw, restaurant) {
   if (!raw || typeof raw !== 'object') return null
-  const name = String(raw.name || raw.dish_name || raw.dish || raw.title || '').trim()
-  if (!name) return null
-  const description = String(raw.description || raw.desc || '').trim()
-  const category = String(raw.category || raw.section || '').trim()
+  const name = menuTitle(raw.name || raw.dish_name || raw.dish || raw.title || '')
+  if (!name || !isPresentableDish({ name })) return null
+  const description = cleanMenuText(raw.description || raw.desc || '')
+  const category = cleanMenuText(raw.category || raw.section || '')
   const parsed = parsePrice(raw.price)
   const profile = dietaryProfile(name, description)
   return {
@@ -161,7 +161,7 @@ function normalizeRawItem(raw, restaurant) {
     category: category || null,
     price: parsed.price,
     priceLevel: parsed.priceLevel,
-    restaurant: restaurant.name,
+    restaurant: menuTitle(restaurant.name) || restaurant.name,
     cuisine: restaurant.cuisine || raw.cuisine || null,
     address: restaurant.address || null,
     latitude: numberOrNull(restaurant.latitude),
@@ -253,8 +253,8 @@ function scoreItem(item, queryTokens, craving = false) {
     }
   }
 
-  if (craving && queryTokens.length === 1 && dishMatched === 0 && placeMatchesCraving(item, queryTokens[0])) {
-    return { score: 4, reason: 'place' }
+  if (craving && queryTokens.length === 1 && dishMatched === 0 && dishMatchesCraving(item, queryTokens[0])) {
+    return { score: 4, reason: 'dish' }
   }
   if (dishMatched === 0 || matched < queryTokens.length) return { score: 0, reason: 'none' }
   score += 12
@@ -309,7 +309,8 @@ export function findMenuItems(catalog, options = {}) {
 
   const ranked = []
   for (const item of items) {
-    if (!item || !item.name) continue
+    if (!item || !item.name || !isPresentableDish(item)) continue
+    if (craving && isDrinkItem(item)) continue
     if (restaurantFilter && !fold(item.restaurant).includes(restaurantFilter) && fold(item.restaurant) !== restaurantFilter) {
       continue
     }
@@ -327,6 +328,7 @@ export function findMenuItems(catalog, options = {}) {
       continue
     }
 
+    if (craving && queryTokens.length === 1 && cravingKey(queryTokens[0]) && !dishMatchesCraving(item, queryTokens[0])) continue
     const scored = scoreItem(item, queryTokens, craving)
     if (queryTokens.length && scored.score <= 0) continue
     ranked.push({
