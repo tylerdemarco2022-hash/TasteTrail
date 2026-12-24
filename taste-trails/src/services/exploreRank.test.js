@@ -41,6 +41,9 @@ test('test photos are watermarked and a user photo is not', () => {
   assert.match(tabs, /label: 'Discover'/)
   assert.match(tabs, /label: 'Post'/)
   assert.match(tabs, /label: 'Profile'/)
+  assert.ok(tabs.indexOf("id: 'discover'") < tabs.indexOf("id: 'explore'"))
+  assert.ok(tabs.indexOf("id: 'explore'") < tabs.indexOf("id: 'post'"))
+  assert.ok(tabs.indexOf("id: 'post'") < tabs.indexOf("id: 'profile'"))
   assert.doesNotMatch(tabs, /label: 'Feed'/)
   assert.doesNotMatch(tabs, /label: 'Search'/)
   const menu = readFileSync(new URL('../components/RestaurantPage.jsx', import.meta.url), 'utf8')
@@ -51,9 +54,23 @@ test('test photos are watermarked and a user photo is not', () => {
   const app = readFileSync(new URL('../App.jsx', import.meta.url), 'utf8')
   assert.match(app, /<BottomTabs/)
   assert.doesNotMatch(app, /\{!detail && \(\s*<BottomTabs/)
-  assert.match(app, /path="\/" element=\{<Explore/)
+  assert.match(app, /useState\('discover'\)/)
+  assert.match(app, /path="\/" element=\{<Discover/)
+  assert.match(app, /path="\/explore" element=\{<Explore/)
   assert.match(app, /path="\/discover" element=\{<Discover/)
+  assert.match(app, /path="\/demo" element=\{<Navigate to="\/" replace \/>\}/)
+  assert.match(app, /loginDemo/)
   assert.doesNotMatch(explore, />Nearby</)
+})
+
+test('sample dish photos are real local JPEGs', () => {
+  const names = ['burger', 'pasta', 'sushi', 'tacos', 'steak', 'seafood', 'chicken', 'salad', 'pizza', 'dessert', 'plate']
+  for (const name of names) {
+    const bytes = readFileSync(new URL(`../../public/test-photos/${name}.jpg`, import.meta.url))
+    assert.equal(bytes[0], 0xff)
+    assert.equal(bytes[1], 0xd8)
+    assert.ok(bytes.length > 20000, `${name}.jpg should be a real photograph`)
+  }
 })
 
 test('clicking Sushi or Pasta shows top choices, cuisine matches, and strips a leading star', () => {

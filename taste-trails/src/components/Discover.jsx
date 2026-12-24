@@ -8,6 +8,7 @@ import { feedViewState, isOfflineError } from '../services/feedState'
 import { discoverMatchState } from '../services/searchMatch'
 import { X } from 'lucide-react'
 import { testPhotoFor } from '../services/testPhoto'
+import { formatPublishedPrice, menuTitle } from '../services/menuPresentation'
 
 const MARKETS = [
   { label: 'Charlotte', q: 'Charlotte, NC' },
@@ -26,6 +27,9 @@ export default function Discover({ onOpen }) {
   const [restaurantScores, setRestaurantScores] = useState([])
   const [cuisine, setCuisine] = useState('')
   const [finding, setFinding] = useState(false)
+  const [recommendations, setRecommendations] = useState([])
+  const [sponsored, setSponsored] = useState(null)
+  const [recommendPhotos, setRecommendPhotos] = useState({})
   const paramsRef = useRef(null)
 
   useEffect(() => {
@@ -106,6 +110,42 @@ export default function Discover({ onOpen }) {
     }
   }, [])
 
+  useEffect(() => {
+    const token = localStorage.getItem('access_token')
+    const first = places.find((place) => place.lat != null && place.lon != null)
+    const params = new URLSearchParams()
+    if (first) {
+      params.set('lat', String(first.lat))
+      params.set('lng', String(first.lon))
+    }
+    fetch(`${API_BASE_URL}/api/recommendations?${params}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
+      .then((res) => res.ok ? res.json() : { items: [], sponsored: null })
+      .then((data) => {
+        setRecommendations(Array.isArray(data.items) ? data.items : [])
+        setSponsored(data.sponsored || null)
+      })
+      .catch(() => {
+        setRecommendations([])
+        setSponsored(null)
+      })
+  }, [places])
+
+  useEffect(() => {
+    if (!recommendations.length) return undefined
+    let cancelled = false
+    const token = localStorage.getItem('access_token')
+    Promise.all(recommendations.map(async (dish) => {
+      const params = new URLSearchParams({ restaurant: dish.restaurant, dish: dish.name })
+      const res = await fetch(`${API_BASE_URL}/api/dish-photos?${params}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
+      const data = await res.json().catch(() => ({}))
+      const photo = data.top?.photo || ''
+      return [`${dish.restaurant}|${dish.name}`, photo]
+    })).then((rows) => {
+      if (!cancelled) setRecommendPhotos(Object.fromEntries(rows))
+    }).catch(() => {})
+    return () => { cancelled = true }
+  }, [recommendations])
+
   const cuisines = [...new Set(places.map((place) => cuisineLabel(place.cuisine)).filter(Boolean))]
   const needle = restaurantQuery.trim().toLowerCase()
   const visible = places.filter((place) => {
@@ -129,6 +169,7 @@ export default function Discover({ onOpen }) {
       name: place.name,
       address: place.address,
       location: place.address,
+      city: place.city,
       lat: place.lat,
       lon: place.lon,
       website: place.website,
@@ -157,6 +198,49 @@ export default function Discover({ onOpen }) {
             {featured.foodScore != null && <p className="text-sm" title="Weighted score. People who use the whole scale count more.">{Number(featured.foodScore).toFixed(1)}{featured.foodScoreCount ? ` · ${featured.foodScoreCount}` : ''}</p>}
           </div>
         </button>
+      )}
+      {(recommendations.length > 0 || sponsored) && (
+        <section className="space-y-3" aria-labelledby="recommended-for-you">
+          <h2 id="recommended-for-you" className="text-lg font-semibold">Recommended for you</h2>
+          <div className="flex gap-3 overflow-x-auto pb-1">
+            {recommendations.map((dish) => {
+              const photo = recommendPhotos[`${dish.restaurant}|${dish.name}`] || ''
+              const src = photo ? (photo.startsWith('/') ? `${API_BASE_URL}${photo}` : photo) : ''
+              return (
+                <button
+                  key={`${dish.restaurant}|${dish.name}`}
+                  type="button"
+                  onClick={() => onOpen?.({
+                    restaurant: dish.restaurant,
+                    name: dish.restaurant,
+                    dish: dish.name,
+                    address: dish.address,
+                    city: dish.city,
+                    neighborhood: dish.neighborhood,
+                    lat: dish.latitude,
+                    lon: dish.longitude,
+                    cuisine: dish.cuisine
+                  })}
+                  className="w-36 shrink-0 overflow-hidden text-left"
+                  aria-label={`${menuTitle(dish.name)} at ${dish.restaurant}`}
+                >
+                  <PlacePhoto src={src} testPhoto={testPhotoFor(dish.name)} className="h-24 w-36 rounded-2xl" />
+                  <span className="mt-2 block truncate text-sm font-semibold">{menuTitle(dish.name)}</span>
+                  <span className="meta block truncate">{dish.restaurant}</span>
+                  {dish.score != null && <span className="block text-sm font-semibold">{Number(dish.score).toFixed(1)}</span>}
+                  {formatPublishedPrice(dish.price) ? <span className="meta block">{formatPublishedPrice(dish.price)}</span> : null}
+                </button>
+              )
+            })}
+            {sponsored && (
+              <article className="surface flex w-44 shrink-0 flex-col justify-end rounded-2xl px-3 py-3" aria-label={sponsored.label}>
+                <span className="inline-flex w-fit rounded-full bg-[var(--brand-soft)] px-2 py-1 text-[10px] font-semibold tracking-wide text-[var(--brand-deep)]">Sponsored</span>
+                <span className="mt-2 text-sm font-semibold">Sponsored · Featured Partner</span>
+                <span className="meta">{sponsored.detail}</span>
+              </article>
+            )}
+          </div>
+        </section>
       )}
       <div className="relative">
         <label className="sr-only" htmlFor="restaurant-search">Search restaurants</label>

@@ -1,8 +1,8 @@
 import { Compass, MapPinned, Plus, UserRound } from 'lucide-react'
 
 const TABS = [
-  { id: 'explore', label: 'Explore', icon: Compass },
   { id: 'discover', label: 'Discover', icon: MapPinned },
+  { id: 'explore', label: 'Explore', icon: Compass },
   { id: 'post', label: 'Post', icon: Plus },
   { id: 'profile', label: 'Profile', icon: UserRound }
 ]

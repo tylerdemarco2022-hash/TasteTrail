@@ -1,5 +1,5 @@
 import { API_BASE_URL } from '../config/api'
-import React, { createContext, useState, useContext, useEffect } from 'react'
+import React, { createContext, useState, useContext, useEffect, useCallback } from 'react'
 import { readSessionValue, removeSessionValue, writeSessionValue } from '../services/sessionClient'
 
 const AuthContext = createContext(null)
@@ -150,6 +150,42 @@ export function AuthProvider({ children }) {
     }
   }
 
+  const loginDemo = useCallback(async function loginDemo() {
+    const controller = new AbortController()
+    const timeoutMs = 15000
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs)
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/auth/demo`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal
+      })
+      const text = await response.text()
+      let data
+      try {
+        data = JSON.parse(text)
+      } catch (e) {
+        throw new Error('Server returned an invalid response')
+      }
+      if (!response.ok || !data.success) {
+        throw new Error(data.message || data.error || 'Demo sign-in failed')
+      }
+      rememberSession(data)
+      return { success: true }
+    } catch (error) {
+      if (error?.name === 'AbortError') {
+        return { success: false, error: `Demo sign-in timed out after ${Math.round(timeoutMs / 1000)}s. Check backend connection at ${API_BASE_URL}.` }
+      }
+      if (error?.message === 'Failed to fetch' || String(error?.message || '').includes('fetch')) {
+        return { success: false, error: `Cannot connect to server. Make sure backend is running on ${API_BASE_URL}` }
+      }
+      return { success: false, error: error?.message || 'Demo sign-in failed' }
+    } finally {
+      clearTimeout(timeoutId)
+    }
+  }, [])
+
   async function signup(email, password, name, termsAccepted = false) {
     try {
       const response = await fetch(`${API_BASE_URL}/auth/signup`, {
@@ -260,6 +296,7 @@ export function AuthProvider({ children }) {
       isAuthenticated: !!user,
       isAdmin,
       login,
+      loginDemo,
       signup,
       signInWithProvider,
       logout,

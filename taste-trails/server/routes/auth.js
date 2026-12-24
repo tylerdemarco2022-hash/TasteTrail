@@ -480,6 +480,40 @@ router.post("/signup", async (req, res) => {
   }
 });
 
+const DEMO_EMAIL = "demo@tastetrails.local";
+
+function ensureDemoUser() {
+  const found = findLocalUserByEmail(DEMO_EMAIL);
+  if (found.localUser) {
+    ensureLocalUserHasCode(found.localUser, found.users);
+    return found.localUser;
+  }
+  createLocalUser(DEMO_EMAIL, crypto.randomBytes(24).toString("hex"), "Demo");
+  return findLocalUserByEmail(DEMO_EMAIL).localUser;
+}
+
+router.post("/demo", async (req, res) => {
+  try {
+    const localUser = ensureDemoUser();
+    if (!localUser) {
+      return sendError(res, 500, "Demo sign-in failed");
+    }
+    const issued = createLocalSession(localUser.id);
+    const profile = toPublicProfile(localUser, localUser.email);
+    return res.json({
+      success: true,
+      token: issued.token,
+      refreshToken: issued.refreshToken,
+      expiresAt: issued.expiresAt,
+      user: toPublicUser(profile),
+      profile
+    });
+  } catch (error) {
+    console.error("Demo login route error:", error);
+    return sendError(res, 500, "Demo sign-in failed");
+  }
+});
+
 router.post("/login", async (req, res) => {
   try {
     const { email, password } = req.body || {};

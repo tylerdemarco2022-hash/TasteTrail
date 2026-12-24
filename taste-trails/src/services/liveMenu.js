@@ -887,6 +887,8 @@ export async function handleRestaurantMenu(query) {
     try {
       getIngestionPipeline().rememberMenu(name, menu, {
         address: query.address || null,
+        city: query.city || null,
+        neighborhood: query.neighborhood || null,
         lat: query.lat,
         lng: query.lng || query.lon,
         website: query.website || menu.website || null,

@@ -25,6 +25,8 @@ export function openCatalog(dbPath = process.env.CATALOG_PATH || defaultPath) {
       name TEXT NOT NULL,
       name_fold TEXT NOT NULL,
       address TEXT,
+      city TEXT,
+      neighborhood TEXT,
       latitude REAL,
       longitude REAL,
       website TEXT,
@@ -85,6 +87,9 @@ export function openCatalog(dbPath = process.env.CATALOG_PATH || defaultPath) {
     CREATE INDEX IF NOT EXISTS jobs_status ON jobs(status, id);
   `)
   db.prepare(`UPDATE jobs SET status = 'queued' WHERE status = 'running' AND updated_at < ?`).run(Date.now() - 2 * 60 * 1000)
+  const columns = db.prepare('PRAGMA table_info(restaurants)').all().map((column) => column.name)
+  if (!columns.includes('city')) db.exec('ALTER TABLE restaurants ADD COLUMN city TEXT')
+  if (!columns.includes('neighborhood')) db.exec('ALTER TABLE restaurants ADD COLUMN neighborhood TEXT')
   return new Catalog(db)
 }
 
@@ -110,6 +115,8 @@ class Catalog {
       name: place.name,
       name_fold: foldRestaurantName(place.name),
       address: place.address || null,
+      city: place.city || null,
+      neighborhood: place.neighborhood || null,
       latitude: place.latitude ?? null,
       longitude: place.longitude ?? null,
       website: place.website || place.websites?.[0] || null,
@@ -123,20 +130,21 @@ class Catalog {
     }
     if (!row) {
       const result = this.db.prepare(`INSERT INTO restaurants (
-        place_key, external_id, name, name_fold, address, latitude, longitude, website, menu_url,
+        place_key, external_id, name, name_fold, address, city, neighborhood, latitude, longitude, website, menu_url,
         cuisine, phone, hours, amenity, brand, menu_status, item_count, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 0, ?, ?)`).run(
-        key, fields.external_id, fields.name, fields.name_fold, fields.address, fields.latitude, fields.longitude,
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 0, ?, ?)`).run(
+        key, fields.external_id, fields.name, fields.name_fold, fields.address, fields.city, fields.neighborhood, fields.latitude, fields.longitude,
         fields.website, fields.menu_url, fields.cuisine, fields.phone, fields.hours, fields.amenity, fields.brand, now, now
       )
       return this.restaurant(result.lastInsertRowid)
     }
     this.db.prepare(`UPDATE restaurants SET
-      name=?, name_fold=?, address=COALESCE(?, address), latitude=COALESCE(?, latitude), longitude=COALESCE(?, longitude),
+      name=?, name_fold=?, address=COALESCE(?, address), city=COALESCE(?, city), neighborhood=COALESCE(?, neighborhood),
+      latitude=COALESCE(?, latitude), longitude=COALESCE(?, longitude),
       website=COALESCE(?, website), menu_url=COALESCE(?, menu_url), cuisine=COALESCE(?, cuisine), phone=COALESCE(?, phone),
       hours=COALESCE(?, hours), amenity=COALESCE(?, amenity), brand=COALESCE(?, brand), external_id=COALESCE(?, external_id),
       place_key=?, updated_at=? WHERE id=?`).run(
-      fields.name, fields.name_fold, fields.address, fields.latitude, fields.longitude, fields.website, fields.menu_url,
+      fields.name, fields.name_fold, fields.address, fields.city, fields.neighborhood, fields.latitude, fields.longitude, fields.website, fields.menu_url,
       fields.cuisine, fields.phone, fields.hours, fields.amenity, fields.brand, fields.external_id, key, now, row.id
     )
     return this.restaurant(row.id)
@@ -148,6 +156,10 @@ class Catalog {
 
   restaurantByName(name) {
     return this.db.prepare('SELECT * FROM restaurants WHERE name_fold = ? AND item_count >= 3 ORDER BY item_count DESC LIMIT 1').get(foldRestaurantName(name)) || null
+  }
+
+  restaurantNamed(name) {
+    return this.db.prepare('SELECT * FROM restaurants WHERE name_fold = ? ORDER BY item_count DESC, id ASC LIMIT 1').get(foldRestaurantName(name)) || null
   }
 
   replaceMenu(restaurantId, { items, sourceUrl, fetchedAt, website, photo }) {

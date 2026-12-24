@@ -89,6 +89,85 @@ test('a new location stores only sit-down restaurants whose menus were published
   pipeline.stop()
 })
 
+test('a scraped restaurant keeps its name, location, and menu for later loads without scraping again', async () => {
+  const dbPath = path.join(mkdtempSync(path.join(tmpdir(), 'taste-persist-')), 'catalog.sqlite')
+  const calls = []
+  const fetchImpl = async (url) => {
+    const target = String(url)
+    calls.push(target)
+    if (target.includes('robots.txt')) return { ok: false, status: 404, text: async () => '' }
+    if (target.includes('overpass')) {
+      return {
+        ok: true,
+        json: async () => ({
+          elements: [{
+            type: 'node',
+            id: 11,
+            lat: 35.2274,
+            lon: -80.8432,
+            tags: {
+              name: 'Harbor Kitchen',
+              amenity: 'restaurant',
+              website: 'https://harborkitchen.test/',
+              'addr:housenumber': '12',
+              'addr:street': 'Tryon Street',
+              'addr:city': 'Charlotte',
+              'addr:suburb': 'Uptown'
+            }
+          }]
+        })
+      }
+    }
+    if (target.includes('harborkitchen.test')) {
+      const body = Buffer.from(menuHtml)
+      return { ok: true, headers: { get: () => 'text/html' }, arrayBuffer: async () => body, text: async () => menuHtml }
+    }
+    return { ok: false, status: 404, text: async () => '', headers: { get: () => 'text/html' }, arrayBuffer: async () => Buffer.from('no') }
+  }
+  const first = createIngestionPipeline({ dbPath, importSaved: false, hostDelayMs: 0, fetchImpl })
+  await first.nearby({ lat: 35.2271, lng: -80.8431, radius: 3 })
+  await first.drain({ timeoutMs: 20000 })
+  const saved = first.catalog.restaurantNamed('Harbor Kitchen')
+  assert.equal(saved.name, 'Harbor Kitchen')
+  assert.equal(saved.address, '12 Tryon Street Charlotte')
+  assert.equal(saved.city, 'Charlotte')
+  assert.equal(saved.neighborhood, 'Uptown')
+  assert.equal(saved.latitude, 35.2274)
+  assert.equal(saved.longitude, -80.8432)
+  assert.equal(first.catalog.itemsFor(saved.id).some((item) => item.name === 'Margherita' && item.price === 16), true)
+  first.stop()
+
+  const scrapes = calls.length
+  const later = createIngestionPipeline({
+    dbPath,
+    importSaved: false,
+    hostDelayMs: 0,
+    fetchImpl: async (url) => {
+      calls.push(String(url))
+      throw new Error(`re-scraped ${url}`)
+    }
+  })
+  const listed = await later.nearby({ lat: 35.2271, lng: -80.8431, radius: 3 })
+  const place = listed.body.restaurants.find((row) => row.name === 'Harbor Kitchen')
+  assert.equal(place.address, '12 Tryon Street Charlotte')
+  assert.equal(place.city, 'Charlotte')
+  assert.equal(place.neighborhood, 'Uptown')
+  assert.equal(place.latitude, 35.2274)
+  assert.equal(place.longitude, -80.8432)
+  const menu = later.menuFor('Harbor Kitchen')
+  assert.equal(menu.name, 'Harbor Kitchen')
+  assert.equal(menu.address, '12 Tryon Street Charlotte')
+  assert.equal(menu.city, 'Charlotte')
+  assert.equal(menu.neighborhood, 'Uptown')
+  assert.equal(menu.latitude, 35.2274)
+  assert.equal(menu.longitude, -80.8432)
+  assert.deepEqual(menu.items.map((item) => item.name), ['Margherita', 'Pork Chop', 'Burrata'])
+  assert.equal(menu.items.find((item) => item.name === 'Pork Chop').price, 28)
+  await later.drain({ timeoutMs: 5000 })
+  assert.equal(calls.length, scrapes)
+  later.stop()
+})
+
 test('a saved menu is returned again without scraping, and a name-only dish stays unpriced', async () => {
   const dbPath = path.join(mkdtempSync(path.join(tmpdir(), 'taste-saved-')), 'catalog.sqlite')
   let fetches = 0

@@ -18,7 +18,7 @@ import RateScreen from './components/RateScreen'
 import Onboarding from './components/Onboarding'
 import UserProfile from './components/UserProfile'
 import { posts as seedPosts, users as seedUsers, restaurants as seedRestaurants } from './data'
-import { HashRouter as Router, Routes, Route, useParams, useLocation, useNavigate } from 'react-router-dom';
+import { HashRouter as Router, Routes, Route, Navigate, useParams, useLocation, useNavigate } from 'react-router-dom';
 import ErrorBoundary from './components/ErrorBoundary';
 import {
   applyThemeToDocument,
@@ -28,6 +28,15 @@ import {
 
 const COMMUNITY_POSTS_KEY = 'community-posts'
 const CURRENT_USER = 'You'
+
+function isDemoPath() {
+  try {
+    const hash = String(window.location.hash || '').replace(/^#/, '')
+    return hash === '/demo' || hash.startsWith('/demo?')
+  } catch {
+    return false
+  }
+}
 
 export const LocationContext = createContext({ location: null, setLocation: () => {} })
 
@@ -43,13 +52,15 @@ function loadCommunityPosts() {
 }
 
 function App() {
-  const { isAuthenticated, loading, login, signup, profile } = useAuth()
+  const { isAuthenticated, loading, login, loginDemo, signup, profile } = useAuth()
   const activeProfileId = profile?.id || getActiveProfileId()
   const [authView, setAuthView] = useState('login')
   const [showIntro, setShowIntro] = useState(() => {
     try { return localStorage.getItem('tastetrails-intro-seen') !== '1' } catch { return false }
   })
-  const [activeTab, setActiveTab] = useState('explore')
+  const [activeTab, setActiveTab] = useState('discover')
+  const [demoError, setDemoError] = useState('')
+  const [demoPending, setDemoPending] = useState(() => isDemoPath())
   const [menuPost, setMenuPost] = useState(null)
   const [showNotifications, setShowNotifications] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
@@ -153,7 +164,35 @@ function App() {
     setCommunityPosts((prev) => prev.filter((p) => p.id !== postToDelete.id))
   }
 
-  if (loading) {
+  useEffect(() => {
+    if (loading) return
+    if (!isDemoPath()) {
+      setDemoPending(false)
+      return
+    }
+    try { localStorage.setItem('tastetrails-intro-seen', '1') } catch { /* ignore */ }
+    setShowIntro(false)
+    if (isAuthenticated) {
+      window.location.hash = '/'
+      setDemoPending(false)
+      return
+    }
+    let cancelled = false
+    setDemoPending(true)
+    loginDemo().then((result) => {
+      if (cancelled) return
+      if (!result?.success) {
+        setDemoError(result?.error || 'Demo sign-in failed')
+        setDemoPending(false)
+        return
+      }
+      window.location.hash = '/'
+      setDemoPending(false)
+    })
+    return () => { cancelled = true }
+  }, [loading, isAuthenticated, loginDemo])
+
+  if (loading || demoPending) {
     return (
       <div className="screen pt-16">
         <div className="skeleton mb-4 h-8 w-40" />
@@ -164,6 +203,13 @@ function App() {
   }
 
   if (!isAuthenticated) {
+    if (demoError && isDemoPath()) {
+      return (
+        <div className="screen pt-16">
+          <p className="text-sm text-red-700">{demoError}</p>
+        </div>
+      )
+    }
     if (showIntro) {
       return <Onboarding onDone={(view) => { setShowIntro(false); setAuthView(view === 'signup' ? 'signup' : 'login') }} />
     }
@@ -228,13 +274,13 @@ function App() {
     const lastListPath = useRef('/')
     const tabFromPath = (path) => {
       if (path.startsWith('/profile')) return 'profile'
-      if (path.startsWith('/discover')) return 'discover'
-      return 'explore'
+      if (path.startsWith('/explore')) return 'explore'
+      return 'discover'
     }
 
     const pathFromTab = (tab) => {
       if (tab === 'profile') return '/profile'
-      if (tab === 'discover') return '/discover'
+      if (tab === 'explore') return '/explore'
       return '/'
     }
 
@@ -280,9 +326,11 @@ function App() {
 
           <main className="flex-1">
             <Routes>
-              <Route path="/" element={<Explore onOpen={openMenu} onOpenProfile={handleOpenProfile} />} />
+              <Route path="/" element={<Discover onOpen={openMenu} />} />
               <Route path="/discover" element={<Discover onOpen={openMenu} />} />
+              <Route path="/explore" element={<Explore onOpen={openMenu} onOpenProfile={handleOpenProfile} />} />
               <Route path="/search" element={<Discover onOpen={openMenu} />} />
+              <Route path="/demo" element={<Navigate to="/" replace />} />
               <Route path="/rate" element={<RateScreen />} />
               <Route path="/community" element={<CommunityFeed posts={communityPosts} onAddComment={handleAddComment} onRestaurantClick={openMenu} />} />
               <Route path="/groups" element={<Groups />} />

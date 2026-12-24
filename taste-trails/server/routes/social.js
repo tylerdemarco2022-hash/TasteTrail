@@ -230,6 +230,27 @@ router.get('/food-scores', async (req, res) => {
   return send(res, getSocialGraph().foodScores(viewer.id))
 })
 
+router.get('/recommendations', async (req, res) => {
+  const viewer = await viewerFrom(req, res)
+  if (!viewer) return
+  const { recommendForYou } = await import('../../src/services/recommendations.js')
+  const graph = getSocialGraph()
+  const ratings = viewer.id ? graph.listRatings(viewer.id, { userId: viewer.id }).body.ratings || [] : []
+  const saves = viewer.id ? graph.listSaves(viewer.id).body.saves || [] : []
+  const scores = graph.foodScores(viewer.id).body.dishes || []
+  let catalog = []
+  try { catalog = getIngestionPipeline().searchItems() } catch { catalog = [] }
+  const result = recommendForYou({
+    catalog,
+    ratings,
+    saves,
+    scores,
+    lat: req.query.lat,
+    lng: req.query.lng || req.query.lon
+  })
+  return res.json(result)
+})
+
 router.get('/saves', async (req, res) => {
   const viewer = await viewerFrom(req, res, { required: true })
   if (!viewer) return

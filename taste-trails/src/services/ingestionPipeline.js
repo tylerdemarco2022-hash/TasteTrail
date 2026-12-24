@@ -55,6 +55,11 @@ function publishedPrice(row) {
   return row.price > 0 ? row.price : null
 }
 
+function addressPart(components, type) {
+  const hit = (Array.isArray(components) ? components : []).find((part) => (part.types || []).includes(type))
+  return hit?.longText || hit?.long_name || hit?.shortText || null
+}
+
 export function createIngestionPipeline(options = {}) {
   const catalog = options.catalog || openCatalog(options.dbPath)
   const fetchImpl = options.fetchImpl || globalThis.fetch
@@ -160,7 +165,8 @@ export function createIngestionPipeline(options = {}) {
             phone: tags.phone || tags['contact:phone'] || null,
             amenity: tags.amenity || null,
             brand: tags.brand || null,
-            city: tags['addr:city'] || null
+            city: tags['addr:city'] || null,
+            neighborhood: tags['addr:suburb'] || tags['addr:neighbourhood'] || null
           })
         }
         break
@@ -175,7 +181,7 @@ export function createIngestionPipeline(options = {}) {
           headers: {
             'Content-Type': 'application/json',
             'X-Goog-Api-Key': placesKey,
-            'X-Goog-FieldMask': 'places.id,places.displayName,places.formattedAddress,places.location,places.websiteUri,places.nationalPhoneNumber,places.primaryType,places.types,places.primaryTypeDisplayName'
+            'X-Goog-FieldMask': 'places.id,places.displayName,places.formattedAddress,places.addressComponents,places.location,places.websiteUri,places.nationalPhoneNumber,places.primaryType,places.types,places.primaryTypeDisplayName'
           },
           body: JSON.stringify({
             includedTypes: ['restaurant'],
@@ -192,6 +198,8 @@ export function createIngestionPipeline(options = {}) {
               externalId: place.id ? `google-${place.id}` : null,
               name: place.displayName?.text || '',
               address: place.formattedAddress || null,
+              city: addressPart(place.addressComponents, 'locality') || addressPart(place.addressComponents, 'postal_town'),
+              neighborhood: addressPart(place.addressComponents, 'neighborhood') || addressPart(place.addressComponents, 'sublocality') || addressPart(place.addressComponents, 'sublocality_level_1'),
               latitude: place.location?.latitude,
               longitude: place.location?.longitude,
               website: place.websiteUri || null,
@@ -377,6 +385,8 @@ export function createIngestionPipeline(options = {}) {
       id: `catalog-${row.id}`,
       name: row.name,
       address: row.address,
+      city: row.city || null,
+      neighborhood: row.neighborhood || row.city || null,
       lat: row.latitude,
       lon: row.longitude,
       latitude: row.latitude,
@@ -441,17 +451,18 @@ export function createIngestionPipeline(options = {}) {
   function rememberMenu(name, menu, place = {}) {
     const items = Array.isArray(menu?.items) ? menu.items.filter((item) => item?.name) : []
     if (!String(name || '').trim() || !items.length) return null
-    let row = catalog.restaurantByName(name)
-    if (!row) {
-      row = catalog.upsertRestaurant({
-        name: String(name).trim(),
-        address: place.address || null,
-        latitude: place.latitude ?? place.lat ?? null,
-        longitude: place.longitude ?? place.lng ?? place.lon ?? null,
-        website: place.website || menu.website || null,
-        menuUrl: place.menuUrl || null
-      })
-    }
+    let row = catalog.restaurantNamed(name)
+    row = catalog.upsertRestaurant({
+      name: String(name).trim(),
+      address: place.address || row?.address || null,
+      city: place.city || row?.city || null,
+      neighborhood: place.neighborhood || row?.neighborhood || null,
+      latitude: place.latitude ?? place.lat ?? row?.latitude ?? null,
+      longitude: place.longitude ?? place.lng ?? place.lon ?? row?.longitude ?? null,
+      website: place.website || menu.website || row?.website || null,
+      menuUrl: place.menuUrl || row?.menu_url || null,
+      externalId: row?.external_id || null
+    })
     catalog.replaceMenu(row.id, {
       items,
       sourceUrl: menu.sourceUrl || null,
@@ -481,6 +492,11 @@ export function createIngestionPipeline(options = {}) {
     const day = String(row.fetched_at || '').slice(0, 10)
     return {
       name: row.name,
+      address: row.address || null,
+      city: row.city || null,
+      neighborhood: row.neighborhood || row.city || null,
+      latitude: row.latitude,
+      longitude: row.longitude,
       source: row.source_url ? 'live' : 'saved',
       sourceUrl: row.source_url,
       website: row.website,
