@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Heart, MessageCircle, Bookmark, MoreHorizontal } from 'lucide-react'
 import { API_BASE_URL } from '../config/api'
 import { feedViewState } from '../services/feedState'
 import { PlacePhoto } from './RestaurantCard'
+import { createSubmitGuard, saveErrorMessage, SAVE_FAILED } from '../services/submitGuard'
 
 function headers() {
   const token = localStorage.getItem('access_token')
@@ -49,6 +50,7 @@ export function Composer({ onClose, onPosted }) {
   const [rating, setRating] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const guard = useRef(createSubmitGuard())
 
   async function choose(next) {
     setFile(next)
@@ -73,6 +75,7 @@ export function Composer({ onClose, onPosted }) {
   }
 
   async function publish() {
+    if (!guard.current.tryStart()) return
     setBusy(true)
     setError('')
     try {
@@ -98,8 +101,9 @@ export function Composer({ onClose, onPosted }) {
       onPosted?.()
       onClose?.()
     } catch (err) {
-      setError(err.message || 'Could not post')
+      setError(saveErrorMessage(err))
     } finally {
+      guard.current.finish()
       setBusy(false)
     }
   }
@@ -109,7 +113,7 @@ export function Composer({ onClose, onPosted }) {
       <div className="surface max-h-[90vh] w-full max-w-md overflow-y-auto p-5" role="dialog" aria-label="New post">
         <div className="mb-3 flex items-center justify-between">
           <button type="button" className="btn btn-quiet" onClick={onClose}>Close</button>
-          <button type="button" className="btn btn-primary" onClick={publish} disabled={busy}>{busy ? 'Posting' : 'Post'}</button>
+          <button type="button" className="btn btn-primary" onClick={publish} disabled={busy}>{busy ? 'Posting...' : 'Post'}</button>
         </div>
         <button type="button" className="plate flex h-64 w-full items-center justify-center overflow-hidden" onClick={useCamera} aria-label={preview ? 'Change photo' : 'Add photo'}>
           {preview ? <img src={preview} alt="" className="h-full w-full object-cover" /> : <span className="text-sm text-[var(--mute)]">Photo</span>}
@@ -138,6 +142,9 @@ export default function PhotoFeed({ onOpenRestaurant, onOpenProfile }) {
   const [commentsFor, setCommentsFor] = useState(null)
   const [comments, setComments] = useState([])
   const [draft, setDraft] = useState('')
+  const [commentBusy, setCommentBusy] = useState(false)
+  const [commentError, setCommentError] = useState('')
+  const commentGuard = useRef(createSubmitGuard())
   const [menu, setMenu] = useState(null)
   const [pull, setPull] = useState(0)
   const [loading, setLoading] = useState(true)
@@ -184,13 +191,26 @@ export default function PhotoFeed({ onOpenRestaurant, onOpenProfile }) {
   }
 
   async function sendComment() {
-    if (!commentsFor) return
-    const res = await fetch(`${API_BASE_URL}/api/posts/${commentsFor.id}/comments`, { method: 'POST', headers: headers(), body: JSON.stringify({ text: draft }) })
-    const data = await res.json()
-    if (!res.ok) return
-    setComments((current) => [...current, data.comment])
-    setDraft('')
-    setPosts((current) => current.map((item) => item.id === commentsFor.id ? { ...item, commentCount: item.commentCount + 1 } : item))
+    if (!commentsFor || !draft.trim()) return
+    if (!commentGuard.current.tryStart()) return
+    setCommentBusy(true)
+    setCommentError('')
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/posts/${commentsFor.id}/comments`, { method: 'POST', headers: headers(), body: JSON.stringify({ text: draft }) })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        setCommentError(saveErrorMessage(data.error))
+        return
+      }
+      setComments((current) => [...current, data.comment])
+      setDraft('')
+      setPosts((current) => current.map((item) => item.id === commentsFor.id ? { ...item, commentCount: item.commentCount + 1 } : item))
+    } catch (err) {
+      setCommentError(saveErrorMessage(err, SAVE_FAILED))
+    } finally {
+      commentGuard.current.finish()
+      setCommentBusy(false)
+    }
   }
 
   async function act(post, kind) {
@@ -286,8 +306,9 @@ export default function PhotoFeed({ onOpenRestaurant, onOpenProfile }) {
             {comments.map((comment) => <p key={comment.id} className="text-sm"><span className="font-semibold">{comment.user?.username}</span> {comment.text}</p>)}
             <form className="flex gap-2" onSubmit={(event) => { event.preventDefault(); sendComment() }}>
               <input value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="Comment" className="field" aria-label="Comment" />
-              <button type="submit" className="btn btn-primary">Send</button>
+              <button type="submit" className="btn btn-primary" disabled={commentBusy}>{commentBusy ? 'Sending...' : 'Send'}</button>
             </form>
+            {commentError && <p className="text-sm text-red-700">{commentError}</p>}
           </div>
         </div>
       )}

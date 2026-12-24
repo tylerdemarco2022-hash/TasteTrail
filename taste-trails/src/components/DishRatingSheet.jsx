@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { API_BASE_URL } from '../config/api'
 import { ratingPhrase } from '../services/ratingPhrase'
+import { createSubmitGuard, saveErrorMessage } from '../services/submitGuard'
 
 export default function DishRatingSheet({ dish, restaurant, area, onClose, onSaved }) {
   const [score, setScore] = useState(8)
@@ -9,6 +10,7 @@ export default function DishRatingSheet({ dish, restaurant, area, onClose, onSav
   const [preview, setPreview] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const guard = useRef(createSubmitGuard())
 
   function choosePhoto(next) {
     setError('')
@@ -17,6 +19,7 @@ export default function DishRatingSheet({ dish, restaurant, area, onClose, onSav
   }
 
   async function submit() {
+    if (!guard.current.tryStart()) return
     setBusy(true)
     setError('')
     try {
@@ -52,14 +55,15 @@ export default function DishRatingSheet({ dish, restaurant, area, onClose, onSav
       })
       const data = await res.json()
       if (!res.ok) {
-        setError(data.error || 'Could not save that rating')
+        setError(saveErrorMessage(data.error))
         return
       }
       onSaved?.(data)
       window.dispatchEvent(new Event('ratingSaved'))
     } catch (err) {
-      setError(err.message || 'Could not save that rating')
+      setError(saveErrorMessage(err))
     } finally {
+      guard.current.finish()
       setBusy(false)
     }
   }
@@ -91,7 +95,7 @@ export default function DishRatingSheet({ dish, restaurant, area, onClose, onSav
         <div className="mt-5 flex gap-2">
           <button type="button" onClick={onClose} className="btn btn-quiet flex-1">Cancel</button>
           <button type="button" onClick={submit} disabled={busy} className="btn btn-primary flex-1 disabled:opacity-60">
-            {busy ? 'Saving' : 'Save rating'}
+            {busy ? 'Saving...' : 'Save rating'}
           </button>
         </div>
       </div>
