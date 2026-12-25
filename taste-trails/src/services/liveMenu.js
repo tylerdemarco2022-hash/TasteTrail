@@ -721,9 +721,9 @@ export function createLiveMenuService(options = {}) {
   function searchMenus(body = {}, { schedule = true, extraCatalog = [] } = {}) {
     const liveItems = catalogFromRecords(readCachedRecords().filter((record) => record?.source === 'live' && Array.isArray(record.items) && record.items.length > 0))
     const catalog = mergeCatalog(liveItems, savedCatalog)
-    const seen = new Set(catalog.map((item) => `${foldRestaurantName(item.restaurant)}|${foldRestaurantName(item.name)}`))
+    const seen = new Set(catalog.map((item) => `${item.restaurantId || foldRestaurantName(item.restaurant)}|${foldRestaurantName(item.address || '')}|${foldRestaurantName(item.name)}`))
     for (const item of extraCatalog) {
-      const key = `${foldRestaurantName(item.restaurant)}|${foldRestaurantName(item.name)}`
+      const key = `${item.restaurantId || foldRestaurantName(item.restaurant)}|${foldRestaurantName(item.address || '')}|${foldRestaurantName(item.name)}`
       if (seen.has(key)) continue
       seen.add(key)
       catalog.push(item)
@@ -842,6 +842,7 @@ export async function handleLiveSearchDishes(query) {
         description: item.description,
         price: item.priceLabel || item.price,
         restaurant_name: item.restaurant?.name || null,
+        restaurant_id: item.restaurantId || item.restaurant?.id || null,
         cuisine: item.cuisine || null,
         address: item.restaurant?.address || null,
         latitude: item.restaurant?.latitude ?? null,
@@ -869,9 +870,19 @@ export async function handleNearbyRestaurants(query) {
 
 export async function handleRestaurantMenu(query) {
   const name = String(query.name || query.restaurant || '').trim()
-  if (!name) return { status: 400, body: { error: 'name is required' } }
+  const locationId = query.id || query.restaurantId || query.catalogId || null
+  if (!name && !locationId) return { status: 400, body: { error: 'name is required' } }
+  const lookup = {
+    id: locationId,
+    name,
+    address: query.address || null,
+    city: query.city || null,
+    neighborhood: query.neighborhood || null,
+    lat: query.lat,
+    lng: query.lng || query.lon
+  }
   try {
-    const stored = getIngestionPipeline().menuFor(name)
+    const stored = getIngestionPipeline().menuFor(lookup)
     if (stored?.items?.length) return { status: 200, body: stored }
   } catch { /* the live fetch still answers */ }
   const websites = [query.website, query.menuUrl].filter((url) => typeof url === 'string' && /^https?:\/\//i.test(url))
@@ -886,6 +897,7 @@ export async function handleRestaurantMenu(query) {
   if (menu?.items?.length) {
     try {
       getIngestionPipeline().rememberMenu(name, menu, {
+        id: locationId,
         address: query.address || null,
         city: query.city || null,
         neighborhood: query.neighborhood || null,

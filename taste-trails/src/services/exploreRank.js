@@ -32,6 +32,10 @@ export function rankExploreDishes(dishes, scores, query = '') {
       return {
         name,
         restaurant,
+        restaurantId: dish.restaurant_id || dish.restaurantId || dish.restaurant?.id || null,
+        address: dish.address || dish.restaurant?.address || null,
+        latitude: dish.latitude ?? dish.restaurant?.latitude ?? null,
+        longitude: dish.longitude ?? dish.restaurant?.longitude ?? null,
         cuisine: dish.cuisine || '',
         category,
         price: dish.price ?? null,

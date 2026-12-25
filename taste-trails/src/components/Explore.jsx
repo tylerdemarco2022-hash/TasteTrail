@@ -102,9 +102,14 @@ export default function Explore({ onOpen, onOpenProfile }) {
 
   function openDish(dish) {
     onOpen?.({
+      id: dish.restaurantId,
+      restaurant_id: dish.restaurantId,
       restaurant: dish.restaurant,
       name: dish.restaurant,
-      dish: dish.name
+      dish: dish.name,
+      address: dish.address,
+      lat: dish.latitude,
+      lon: dish.longitude
     })
   }
 

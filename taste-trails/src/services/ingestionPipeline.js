@@ -452,17 +452,17 @@ export function createIngestionPipeline(options = {}) {
   function rememberMenu(name, menu, place = {}) {
     const items = Array.isArray(menu?.items) ? menu.items.filter((item) => item?.name) : []
     if (!String(name || '').trim() || !items.length) return null
-    let row = catalog.restaurantNamed(name)
-    row = catalog.upsertRestaurant({
+    const located = catalog.restaurantForMenu({ ...place, name, id: place.id || place.restaurantId })
+    const row = catalog.upsertRestaurant({
       name: String(name).trim(),
-      address: place.address || row?.address || null,
-      city: place.city || row?.city || null,
-      neighborhood: place.neighborhood || row?.neighborhood || null,
-      latitude: place.latitude ?? place.lat ?? row?.latitude ?? null,
-      longitude: place.longitude ?? place.lng ?? place.lon ?? row?.longitude ?? null,
-      website: place.website || menu.website || row?.website || null,
-      menuUrl: place.menuUrl || row?.menu_url || null,
-      externalId: row?.external_id || null
+      address: place.address || located?.address || null,
+      city: place.city || located?.city || null,
+      neighborhood: place.neighborhood || located?.neighborhood || null,
+      latitude: place.latitude ?? place.lat ?? located?.latitude ?? null,
+      longitude: place.longitude ?? place.lng ?? place.lon ?? located?.longitude ?? null,
+      website: place.website || menu.website || located?.website || null,
+      menuUrl: place.menuUrl || located?.menu_url || null,
+      externalId: located?.external_id || null
     })
     catalog.replaceMenu(row.id, {
       items,
@@ -470,13 +470,24 @@ export function createIngestionPipeline(options = {}) {
       fetchedAt: menu.fetchedAt || new Date().toISOString(),
       website: menu.website || row.website
     })
-    return menuFor(name)
+    return menuFor({ id: row.id, name })
   }
 
-  function menuFor(name) {
-    const row = catalog.restaurantByName(name)
+  function uniqueDishes(items) {
+    const seen = new Set()
+    return items.filter((item) => {
+      const key = foldRestaurantName(item.name)
+      if (!key || seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+  }
+
+  function menuFor(query) {
+    const opts = typeof query === 'string' || query == null ? { name: query } : query
+    const row = catalog.restaurantForMenu(opts)
     if (!row || row.hidden) return null
-    const items = catalog.itemsFor(row.id).map((item) => {
+    const items = uniqueDishes(catalog.itemsFor(row.id).map((item) => {
       const profile = dietaryProfile(item.name, item.description || '')
       return {
         name: menuTitle(item.name),
@@ -486,12 +497,15 @@ export function createIngestionPipeline(options = {}) {
         sourceUrl: item.source_url || row.source_url,
         dietaryLabels: profile.labels
       }
-    }).filter((item) => isPresentableDish(item))
+    }).filter((item) => isPresentableDish(item)))
     if (realFoodDishes(items).length < MIN_FOOD_DISHES) return null
     let host = 'the restaurant site'
     try { host = new URL(row.source_url || row.website).host } catch { host = 'the restaurant site' }
     const day = String(row.fetched_at || '').slice(0, 10)
+    const sections = groupPublishedSections(items)
+    const seenSections = new Set()
     return {
+      id: `catalog-${row.id}`,
       name: menuTitle(row.name) || row.name,
       address: row.address || null,
       city: row.city || null,
@@ -505,7 +519,12 @@ export function createIngestionPipeline(options = {}) {
       verified: Boolean(row.menu_verified),
       message: day ? `Menu retrieved ${day} from ${host}.` : null,
       items,
-      sections: groupPublishedSections(items)
+      sections: sections.filter((section) => {
+        const key = foldRestaurantName(section.name)
+        if (!key || seenSections.has(key)) return false
+        seenSections.add(key)
+        return true
+      })
     }
   }
 
@@ -516,6 +535,7 @@ export function createIngestionPipeline(options = {}) {
       category: cleanMenuText(item.category || ''),
       price: publishedPrice(item),
       restaurant: menuTitle(item.restaurant) || item.restaurant,
+      restaurantId: item.restaurant_id != null ? `catalog-${item.restaurant_id}` : null,
       cuisine: item.cuisine || null,
       address: item.address,
       latitude: item.latitude,

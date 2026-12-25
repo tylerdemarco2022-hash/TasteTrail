@@ -186,6 +186,8 @@ export default function Discover({ onOpen }) {
 
   function openPlace(place) {
     onOpen?.({
+      id: place.id,
+      restaurant_id: place.id,
       restaurant: place.name,
       name: place.name,
       address: place.address,
@@ -232,6 +234,8 @@ export default function Discover({ onOpen }) {
                   key={`${dish.restaurant}|${dish.name}`}
                   type="button"
                   onClick={() => onOpen?.({
+                    id: dish.restaurantId,
+                    restaurant_id: dish.restaurantId,
                     restaurant: dish.restaurant,
                     name: dish.restaurant,
                     dish: dish.name,
@@ -325,7 +329,7 @@ export default function Discover({ onOpen }) {
         </div>
       )}
       <div className="space-y-8">
-        {visible.filter((place) => place.name !== featured?.name).map((place) => <RestaurantCard key={place.id || place.name} place={place} onOpen={openPlace} />)}
+        {visible.filter((place) => (place.id || place.name) !== (featured?.id || featured?.name)).map((place) => <RestaurantCard key={place.id || place.name} place={place} onOpen={openPlace} />)}
       </div>
     </main>
   )

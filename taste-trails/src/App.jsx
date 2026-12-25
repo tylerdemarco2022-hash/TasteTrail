@@ -321,9 +321,8 @@ function App() {
       const isUuidLike = (value) =>
         typeof value === 'string' &&
         /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
-      const inferredRestaurantId = isUuidLike(post.restaurant_id)
-        ? post.restaurant_id
-        : (isUuidLike(post.id) ? post.id : null);
+      const isCatalogId = (value) => /^(?:catalog-)?\d+$/i.test(String(value || ''));
+      const inferredRestaurantId = [post.restaurant_id, post.restaurantId, post.id].find((value) => isCatalogId(value) || isUuidLike(value)) || null;
       setMenuPost({
         ...post,
         restaurant: post.restaurant || post.name,

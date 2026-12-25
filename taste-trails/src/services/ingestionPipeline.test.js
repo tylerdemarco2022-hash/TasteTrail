@@ -199,3 +199,52 @@ test('a saved menu is returned again without scraping, and a name-only dish stay
   assert.equal(fetches, 0)
   pipeline.stop()
 })
+
+test('same-named locations keep separate menus and do not repeat dishes', () => {
+  const dbPath = path.join(mkdtempSync(path.join(tmpdir(), 'taste-locations-')), 'catalog.sqlite')
+  const pipeline = createIngestionPipeline({ dbPath, importSaved: false, hostDelayMs: 0 })
+  const huntersville = pipeline.catalog.upsertRestaurant({
+    name: "Duckworth's Grill & Taphouse",
+    address: 'Huntersville, NC',
+    city: 'Huntersville',
+    latitude: 35.4107,
+    longitude: -80.8429
+  })
+  const mooresville = pipeline.catalog.upsertRestaurant({
+    name: "Duckworth's Grill & Taphouse",
+    address: 'Mooresville, NC',
+    city: 'Mooresville',
+    latitude: 35.5849,
+    longitude: -80.8101
+  })
+  pipeline.catalog.replaceMenu(huntersville.id, {
+    items: [
+      { name: 'Tomato Soup', category: 'Starters', price: 9 },
+      { name: 'Garden Salad', category: 'Salads', price: 12 },
+      { name: 'Roast Chicken', category: 'Mains', price: 22 },
+      { name: 'Pork Chop', category: 'Mains', price: 28 },
+      { name: 'Apple Cake', category: 'Desserts', price: 8 }
+    ]
+  })
+  pipeline.catalog.replaceMenu(mooresville.id, {
+    items: [
+      { name: 'Tomato Soup', category: 'Starters', price: 9 },
+      { name: 'Garden Salad', category: 'Salads', price: 12 },
+      { name: 'Roast Chicken', category: 'Mains', price: 22 },
+      { name: 'Pork Chop', category: 'Mains', price: 28 },
+      { name: 'Apple Cake', category: 'Desserts', price: 8 },
+      { name: 'Baked Ziti', category: 'Mains', price: 16 }
+    ]
+  })
+  const first = pipeline.menuFor({ id: `catalog-${huntersville.id}`, name: "Duckworth's Grill & Taphouse" })
+  const second = pipeline.menuFor({ id: `catalog-${mooresville.id}`, name: "Duckworth's Grill & Taphouse" })
+  assert.equal(first.id, `catalog-${huntersville.id}`)
+  assert.equal(second.id, `catalog-${mooresville.id}`)
+  assert.deepEqual(first.items.map((item) => item.name), ['Tomato Soup', 'Garden Salad', 'Roast Chicken', 'Pork Chop', 'Apple Cake'])
+  assert.equal(first.items.some((item) => item.name === 'Baked Ziti'), false)
+  assert.equal(second.items.some((item) => item.name === 'Baked Ziti'), true)
+  assert.equal(new Set(first.items.map((item) => item.name)).size, first.items.length)
+  assert.equal(new Set(first.sections.map((section) => section.name)).size, first.sections.length)
+  assert.equal(pipeline.catalog.restaurantsNamed("Duckworth's Grill & Taphouse").length, 2)
+  pipeline.stop()
+})

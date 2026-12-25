@@ -14,6 +14,26 @@ function placeKey(name, latitude, longitude) {
   return `${foldRestaurantName(name)}|${lat}|${lng}`
 }
 
+export function parseCatalogId(value) {
+  const match = String(value || '').trim().match(/^(?:catalog-)?(\d+)$/i)
+  return match ? Number(match[1]) : null
+}
+
+function foldPlace(value) {
+  return String(value || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+}
+
+function milesBetween(lat1, lng1, lat2, lng2) {
+  const toRad = (value) => (value * Math.PI) / 180
+  const dLat = toRad(lat2 - lat1)
+  const dLng = toRad(lng2 - lng1)
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2
+  return 3958.8 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
+}
+
 export function openCatalog(dbPath = process.env.CATALOG_PATH || defaultPath) {
   if (dbPath !== ':memory:') mkdirSync(path.dirname(dbPath), { recursive: true })
   const db = new DatabaseSync(dbPath)
@@ -158,12 +178,52 @@ class Catalog {
     return this.db.prepare('SELECT * FROM restaurants WHERE id = ?').get(id) || null
   }
 
+  restaurantsNamed(name) {
+    return this.db.prepare('SELECT * FROM restaurants WHERE name_fold = ? AND COALESCE(hidden, 0) = 0 ORDER BY item_count DESC, id ASC').all(foldRestaurantName(name))
+  }
+
   restaurantByName(name) {
-    return this.db.prepare('SELECT * FROM restaurants WHERE name_fold = ? AND item_count >= ? AND COALESCE(hidden, 0) = 0 ORDER BY item_count DESC LIMIT 1').get(foldRestaurantName(name), MIN_FOOD_DISHES) || null
+    return this.restaurantsNamed(name).find((row) => row.item_count >= MIN_FOOD_DISHES) || null
   }
 
   restaurantNamed(name) {
-    return this.db.prepare('SELECT * FROM restaurants WHERE name_fold = ? ORDER BY item_count DESC, id ASC LIMIT 1').get(foldRestaurantName(name)) || null
+    return this.restaurantsNamed(name)[0] || this.db.prepare('SELECT * FROM restaurants WHERE name_fold = ? ORDER BY item_count DESC, id ASC LIMIT 1').get(foldRestaurantName(name)) || null
+  }
+
+  restaurantForMenu(query = {}) {
+    const id = parseCatalogId(query.id || query.restaurantId || query.catalogId)
+    if (id) {
+      const row = this.restaurant(id)
+      if (row && !row.hidden) return row
+    }
+    const name = String(query.name || query.restaurant || '').trim()
+    if (!name) return null
+    const rows = this.restaurantsNamed(name).filter((row) => row.item_count >= MIN_FOOD_DISHES)
+    if (!rows.length) return null
+    if (rows.length === 1) return rows[0]
+    const address = foldPlace(query.address)
+    if (address) {
+      const matched = rows.find((row) => {
+        const saved = foldPlace(row.address)
+        return saved && (saved === address || saved.includes(address) || address.includes(saved))
+      })
+      if (matched) return matched
+    }
+    const lat = Number(query.lat ?? query.latitude)
+    const lng = Number(query.lng ?? query.lon ?? query.longitude)
+    if (Number.isFinite(lat) && Number.isFinite(lng)) {
+      const ranked = rows
+        .filter((row) => row.latitude != null && row.longitude != null)
+        .map((row) => ({ row, miles: milesBetween(lat, lng, row.latitude, row.longitude) }))
+        .sort((a, b) => a.miles - b.miles)
+      if (ranked[0] && ranked[0].miles <= 0.4) return ranked[0].row
+    }
+    const area = foldPlace(query.neighborhood || query.city)
+    if (area) {
+      const matched = rows.find((row) => foldPlace(row.neighborhood) === area || foldPlace(row.city) === area || foldPlace(row.address).includes(area))
+      if (matched) return matched
+    }
+    return rows[0]
   }
 
   replaceMenu(restaurantId, { items, sourceUrl, fetchedAt, website, photo }) {
@@ -219,7 +279,7 @@ class Catalog {
 
   allMenuItems() {
     return this.db.prepare(`SELECT i.name, i.description, i.category, i.price, i.price_text, i.source_url,
-      r.name AS restaurant, r.cuisine, r.address, r.latitude, r.longitude, r.menu_status
+      r.id AS restaurant_id, r.name AS restaurant, r.cuisine, r.address, r.latitude, r.longitude, r.menu_status
       FROM menu_items i JOIN restaurants r ON r.id = i.restaurant_id
       WHERE r.menu_status = 'ready' AND COALESCE(r.hidden, 0) = 0`).all()
   }

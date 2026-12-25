@@ -352,6 +352,7 @@ export function findMenuItems(catalog, options = {}) {
 
   const sliced = ranked.slice(0, limit).map((item) => ({
     restaurant: {
+      id: item.restaurantId || null,
       name: item.restaurant,
       address: item.address,
       latitude: item.latitude,

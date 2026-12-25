@@ -84,6 +84,8 @@ export default function RestaurantPage({ post, onBack }) {
       try {
         if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new Error('offline')
         const params = new URLSearchParams({ name })
+        const locationId = post?.restaurant_id || post?.restaurantId || post?.id
+        if (locationId) params.set('id', String(locationId))
         if (post?.website) params.set('website', post.website)
         if (post?.menuUrl) params.set('menuUrl', post.menuUrl)
         if (post?.address) params.set('address', post.address)

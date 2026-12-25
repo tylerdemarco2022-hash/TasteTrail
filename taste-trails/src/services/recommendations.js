@@ -59,7 +59,8 @@ function catalogDish(item) {
     city: item.city || null,
     neighborhood: item.neighborhood || null,
     latitude: item.latitude ?? null,
-    longitude: item.longitude ?? null
+    longitude: item.longitude ?? null,
+    restaurantId: item.restaurantId || null
   }
 }
 
@@ -150,7 +151,8 @@ function present(item) {
     city: item.city,
     neighborhood: item.neighborhood,
     latitude: item.latitude,
-    longitude: item.longitude
+    longitude: item.longitude,
+    restaurantId: item.restaurantId || null
   }
 }
 
