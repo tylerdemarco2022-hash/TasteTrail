@@ -1,0 +1,30 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+
+test('the five bottom tabs include Activity, and Activity filters real likes and comments', () => {
+  const tabs = readFileSync(new URL('../components/BottomTabs.jsx', import.meta.url), 'utf8')
+  const activity = readFileSync(new URL('../components/Activity.jsx', import.meta.url), 'utf8')
+  const app = readFileSync(new URL('../App.jsx', import.meta.url), 'utf8')
+  assert.match(tabs, /label: 'Discover'/)
+  assert.match(tabs, /label: 'Explore'/)
+  assert.match(tabs, /label: 'Post'/)
+  assert.match(tabs, /label: 'Activity'/)
+  assert.match(tabs, /label: 'Profile'/)
+  assert.ok(tabs.indexOf("id: 'discover'") < tabs.indexOf("id: 'explore'"))
+  assert.ok(tabs.indexOf("id: 'explore'") < tabs.indexOf("id: 'post'"))
+  assert.ok(tabs.indexOf("id: 'post'") < tabs.indexOf("id: 'activity'"))
+  assert.ok(tabs.indexOf("id: 'activity'") < tabs.indexOf("id: 'profile'"))
+  assert.match(tabs, /Heart/)
+  assert.match(app, /<BottomTabs/)
+  assert.doesNotMatch(app, /\{!detail && \(\s*<BottomTabs/)
+  assert.match(app, /path="\/activity" element=\{<Activity/)
+  assert.match(activity, /label: 'All'/)
+  assert.match(activity, /label: 'Likes'/)
+  assert.match(activity, /label: 'Comments'/)
+  assert.match(activity, /liked your photo/)
+  assert.match(activity, /commented:/)
+  assert.match(activity, /No likes or comments yet/)
+  assert.match(activity, /item\.type === 'like'/)
+  assert.match(activity, /item\.type === 'comment'/)
+})

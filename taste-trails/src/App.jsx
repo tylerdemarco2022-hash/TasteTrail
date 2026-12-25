@@ -1,8 +1,12 @@
-import React, { createContext, useEffect, useMemo, useState } from 'react'
+import React, { createContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useAuth } from './context/AuthContext'
 import Header from './components/Header'
 import BottomTabs from './components/BottomTabs'
-import Home from './components/Home'
+import Explore from './components/Explore'
+import Discover from './components/Discover'
+import { Composer } from './components/PhotoFeed'
+import ActivityList from './components/ActivityList'
+import Activity from './components/Activity'
 import CommunityFeed from './components/CommunityFeed'
 import Groups from './components/Groups'
 import Profile from './components/Profile'
@@ -11,10 +15,12 @@ import Login from './components/Login'
 import Signup from './components/Signup'
 import Notifications from './components/Notifications'
 import Settings from './components/Settings'
-import UserSearch from './components/UserSearch'
+import RateScreen from './components/RateScreen'
+import Onboarding from './components/Onboarding'
 import UserProfile from './components/UserProfile'
 import { posts as seedPosts, users as seedUsers, restaurants as seedRestaurants } from './data'
-import { HashRouter as Router, Routes, Route, useParams, useLocation, useNavigate } from 'react-router-dom';
+import { HashRouter as Router, Routes, Route, Navigate, useParams, useLocation, useNavigate } from 'react-router-dom';
+import { API_BASE_URL } from './config/api'
 import ErrorBoundary from './components/ErrorBoundary';
 import {
   applyThemeToDocument,
@@ -24,6 +30,15 @@ import {
 
 const COMMUNITY_POSTS_KEY = 'community-posts'
 const CURRENT_USER = 'You'
+
+function isDemoPath() {
+  try {
+    const hash = String(window.location.hash || '').replace(/^#/, '')
+    return hash === '/demo' || hash.startsWith('/demo?')
+  } catch {
+    return false
+  }
+}
 
 export const LocationContext = createContext({ location: null, setLocation: () => {} })
 
@@ -39,10 +54,16 @@ function loadCommunityPosts() {
 }
 
 function App() {
-  const { isAuthenticated, loading, login, signup, profile } = useAuth()
+  const { isAuthenticated, loading, login, loginDemo, signup, profile } = useAuth()
   const activeProfileId = profile?.id || getActiveProfileId()
   const [authView, setAuthView] = useState('login')
-  const [activeTab, setActiveTab] = useState('restaurants')
+  const [showIntro, setShowIntro] = useState(() => {
+    try { return localStorage.getItem('tastetrails-intro-seen') !== '1' } catch { return false }
+  })
+  const [activeTab, setActiveTab] = useState('discover')
+  const [activityUnread, setActivityUnread] = useState(false)
+  const [demoError, setDemoError] = useState('')
+  const [demoPending, setDemoPending] = useState(() => isDemoPath())
   const [menuPost, setMenuPost] = useState(null)
   const [showNotifications, setShowNotifications] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
@@ -90,6 +111,28 @@ function App() {
     window.addEventListener('themeChanged', applyCurrentTheme)
     return () => window.removeEventListener('themeChanged', applyCurrentTheme)
   }, [activeProfileId])
+
+  useEffect(() => {
+    if (!isAuthenticated) {
+      setActivityUnread(false)
+      return undefined
+    }
+    let cancelled = false
+    const load = () => {
+      const token = localStorage.getItem('access_token')
+      fetch(`${API_BASE_URL}/api/activity`, { headers: { Authorization: `Bearer ${token || ''}` } })
+        .then((res) => res.ok ? res.json() : { unread: 0 })
+        .then((data) => { if (!cancelled) setActivityUnread(Number(data.unread) > 0) })
+        .catch(() => {})
+    }
+    load()
+    const clear = () => setActivityUnread(false)
+    window.addEventListener('activityViewed', clear)
+    return () => {
+      cancelled = true
+      window.removeEventListener('activityViewed', clear)
+    }
+  }, [isAuthenticated])
 
   const myPosts = useMemo(
     () => communityPosts.filter((p) => p?.userId === activeProfileId || p?.user_id === activeProfileId),
@@ -146,15 +189,55 @@ function App() {
     setCommunityPosts((prev) => prev.filter((p) => p.id !== postToDelete.id))
   }
 
-  if (loading) {
+  useEffect(() => {
+    if (loading) return
+    if (!isDemoPath()) {
+      setDemoPending(false)
+      return
+    }
+    try { localStorage.setItem('tastetrails-intro-seen', '1') } catch { /* ignore */ }
+    setShowIntro(false)
+    if (isAuthenticated) {
+      window.location.hash = '/'
+      setDemoPending(false)
+      return
+    }
+    let cancelled = false
+    setDemoPending(true)
+    loginDemo().then((result) => {
+      if (cancelled) return
+      if (!result?.success) {
+        setDemoError(result?.error || 'Demo sign-in failed')
+        setDemoPending(false)
+        return
+      }
+      window.location.hash = '/'
+      setDemoPending(false)
+    })
+    return () => { cancelled = true }
+  }, [loading, isAuthenticated, loginDemo])
+
+  if (loading || demoPending) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="glass rounded-2xl px-6 py-4 shadow-lg text-gray-700">Loading…</div>
+      <div className="screen pt-16">
+        <div className="skeleton mb-4 h-8 w-40" />
+        <div className="skeleton mb-3 h-24 w-full" />
+        <div className="skeleton h-40 w-full" />
       </div>
     )
   }
 
   if (!isAuthenticated) {
+    if (demoError && isDemoPath()) {
+      return (
+        <div className="screen pt-16">
+          <p className="text-sm text-red-700">{demoError}</p>
+        </div>
+      )
+    }
+    if (showIntro) {
+      return <Onboarding onDone={(view) => { setShowIntro(false); setAuthView(view === 'signup' ? 'signup' : 'login') }} />
+    }
     return authView === 'signup' ? (
       <Signup onSignup={signup} onSwitchToLogin={() => setAuthView('login')} />
     ) : (
@@ -190,7 +273,10 @@ function App() {
       }
     }
 
-    return <UserProfile user={selectedUser} onBack={() => window.history.back()} />
+    return <UserProfile user={selectedUser} onBack={() => window.history.back()} onOpenDish={(post) => {
+      setMenuPost({ ...post, restaurant: post.restaurant || post.name, dish: post.dish || '' })
+      window.location.hash = '/menu'
+    }} />
   }
 
   const AppShell = () => {
@@ -209,25 +295,20 @@ function App() {
       })
     }, [location.pathname, menuPost])
 
+    const [composing, setComposing] = useState(false)
+    const lastListPath = useRef('/')
     const tabFromPath = (path) => {
-      if (path.startsWith('/community')) return 'feed'
-      if (path.startsWith('/groups')) return 'groups'
       if (path.startsWith('/profile')) return 'profile'
-      return 'restaurants'
+      if (path.startsWith('/activity')) return 'activity'
+      if (path.startsWith('/explore')) return 'explore'
+      return 'discover'
     }
 
     const pathFromTab = (tab) => {
-      switch (tab) {
-        case 'feed':
-          return '/community'
-        case 'groups':
-          return '/groups'
-        case 'profile':
-          return '/profile'
-        case 'restaurants':
-        default:
-          return '/'
-      }
+      if (tab === 'profile') return '/profile'
+      if (tab === 'activity') return '/activity'
+      if (tab === 'explore') return '/explore'
+      return '/'
     }
 
     useEffect(() => {
@@ -240,9 +321,8 @@ function App() {
       const isUuidLike = (value) =>
         typeof value === 'string' &&
         /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
-      const inferredRestaurantId = isUuidLike(post.restaurant_id)
-        ? post.restaurant_id
-        : (isUuidLike(post.id) ? post.id : null);
+      const isCatalogId = (value) => /^(?:catalog-)?\d+$/i.test(String(value || ''));
+      const inferredRestaurantId = [post.restaurant_id, post.restaurantId, post.id].find((value) => isCatalogId(value) || isUuidLike(value)) || null;
       setMenuPost({
         ...post,
         restaurant: post.restaurant || post.name,
@@ -253,37 +333,55 @@ function App() {
 
     const closeMenu = () => {
       setMenuPost(null)
-      navigate('/')
+      navigate(lastListPath.current || '/')
     }
+
+    const detail = location.pathname.startsWith('/menu')
 
     return (
       <LocationContext.Provider value={{ location, setLocation }}>
         <div className="app-shell">
-          <Header
-            title="TasteTrails"
-            onNotificationsClick={() => setShowNotifications(true)}
-            onSearchClick={() => setShowSearch(true)}
-            onSettingsClick={() => setShowSettings(true)}
-          />
+          {!detail && (
+            <Header
+              title="TasteTrails"
+              onNotificationsClick={() => setShowNotifications(true)}
+              onSearchClick={() => navigate('/')}
+              onSettingsClick={() => setShowSettings(true)}
+            />
+          )}
 
           <main className="flex-1">
             <Routes>
-              <Route path="/" element={<Home onOpen={openMenu} />} />
+              <Route path="/" element={<Discover onOpen={openMenu} />} />
+              <Route path="/discover" element={<Discover onOpen={openMenu} />} />
+              <Route path="/explore" element={<Explore onOpen={openMenu} onOpenProfile={handleOpenProfile} />} />
+              <Route path="/activity" element={<Activity onOpenProfile={handleOpenProfile} />} />
+              <Route path="/search" element={<Discover onOpen={openMenu} />} />
+              <Route path="/demo" element={<Navigate to="/" replace />} />
+              <Route path="/rate" element={<RateScreen />} />
               <Route path="/community" element={<CommunityFeed posts={communityPosts} onAddComment={handleAddComment} onRestaurantClick={openMenu} />} />
               <Route path="/groups" element={<Groups />} />
-              <Route path="/profile" element={<Profile userPosts={myPosts} onEditPost={handleEditPost} onDeletePost={handleDeletePost} />} />
+              <Route path="/profile" element={<Profile userPosts={myPosts} onEditPost={handleEditPost} onDeletePost={handleDeletePost} onOpenDish={openMenu} />} />
               <Route path="/profile/:userId" element={<UserProfileRoute />} />
               <Route path="/menu" element={<RestaurantPage post={menuPost} onBack={closeMenu} />} />
             </Routes>
           </main>
 
           <BottomTabs
-            active={activeTab}
-            setActive={(tab) => {
+            active={detail ? '' : activeTab}
+            unread={activityUnread && activeTab !== 'activity'}
+            onTabClick={(tab) => {
+              if (tab === 'post') {
+                setShowSettings(false)
+                setComposing(true)
+                return
+              }
+              setShowSettings(false)
               setActiveTab(tab)
               setMenuPost(null)
+              lastListPath.current = pathFromTab(tab)
+              navigate(pathFromTab(tab))
             }}
-            onTabClick={(tab) => navigate(pathFromTab(tab))}
           />
 
           {showNotifications && (
@@ -297,43 +395,21 @@ function App() {
                     Close
                   </button>
                 </div>
-                <Notifications />
+                <ActivityList />
               </div>
             </div>
           )}
 
+          {composing && <Composer onClose={() => setComposing(false)} onPosted={() => { setComposing(false); navigate('/') }} />}
+
           {showSettings && (
             <div className="fixed inset-0 z-50 bg-black/30 backdrop-blur-sm">
-              <div className="absolute inset-0 overflow-y-auto">
+              <div className="absolute inset-0 overflow-y-auto pb-[calc(5rem+env(safe-area-inset-bottom))]">
                 <Settings onClose={() => setShowSettings(false)} />
               </div>
             </div>
           )}
 
-          {showSearch && (
-            <div className="fixed inset-0 z-50 bg-black/30 backdrop-blur-sm">
-              <div className="absolute inset-0 overflow-y-auto">
-                <div className="max-w-3xl mx-auto">
-                  <div className="flex justify-end p-4">
-                    <button
-                      className="px-3 py-1.5 rounded-lg text-sm font-semibold text-gray-600 hover:bg-gray-100"
-                      onClick={() => setShowSearch(false)}
-                    >
-                      Close
-                    </button>
-                  </div>
-                  <UserSearch
-                    onFollowChange={() => {}}
-                    onOpenProfile={handleOpenProfile}
-                    onOpenMenu={(post) => {
-                      setShowSearch(false)
-                      openMenu(post)
-                    }}
-                  />
-                </div>
-              </div>
-            </div>
-          )}
         </div>
       </LocationContext.Provider>
     )

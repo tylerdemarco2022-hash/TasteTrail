@@ -304,8 +304,10 @@ export default function MenuCard({
           onMouseEnter={(e) => (e.currentTarget.style.transform = "scale(1.2)")}
           onMouseLeave={(e) => (e.currentTarget.style.transform = "scale(1)")}
           aria-label={liked ? "Unsave" : "Save"}
+          aria-pressed={liked}
         >
           <svg
+            aria-hidden="true"
             width="12"
             height="12"
             viewBox="0 0 24 24"

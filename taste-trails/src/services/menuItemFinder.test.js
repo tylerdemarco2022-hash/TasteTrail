@@ -23,7 +23,7 @@ test('fuzzy search ranks the matching dish and tolerates a typo', () => {
   assert.equal(typo.items[0].restaurant.name, "Angeline's")
 
   const exact = findMenuItems(catalog, { q: 'tuna crudo', ...uptown, limit: 5 })
-  assert.equal(exact.items[0].name, 'TUNA CRUDO*')
+  assert.equal(exact.items[0].name, 'Tuna Crudo*')
   assert.equal(exact.items[0].restaurant.name, 'Sixty Vines')
   const constance = exact.items.find((item) => item.restaurant.name === 'Restaurant Constance')
   assert.equal(constance.name, 'Ahi Tuna Crudo*')
@@ -85,6 +85,21 @@ test('dietary, price, and distance filters change the result set', () => {
   })
   assert.ok(farther.items.some((item) => item.name === 'Lamb Biryani'))
   assert.ok(farther.items[0].distanceMiles > 0)
+})
+
+test('pasta does not match a wine named La Posta', () => {
+  const catalog = assembleCatalog({
+    seeds: [{
+      restaurant: 'Wine Room',
+      items: [
+        { name: 'La Posta Malbec', description: 'Mendoza' },
+        { name: 'Pasta al Pomodoro', description: 'tomato and basil' }
+      ]
+    }]
+  })
+  const found = findMenuItems(catalog, { q: 'pasta', lat: 35.2, lng: -80.84 })
+  assert.equal(found.items.some((item) => /posta/i.test(item.name)), false)
+  assert.equal(found.items.some((item) => /pasta/i.test(item.name)), true)
 })
 
 test('restaurant words narrow dishes without dumping a whole menu', () => {

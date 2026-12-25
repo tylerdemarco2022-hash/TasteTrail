@@ -8,7 +8,7 @@ export default function TermsOfUse({ onClose }) {
         </div>
         <div className="space-y-3 text-sm text-gray-700 leading-relaxed">
           <p>TasteTrails is a guide to restaurants and dishes. Menus, prices, hours, and dietary labels can be incomplete or out of date. Confirm details with the restaurant before you order, especially for allergies and dietary needs.</p>
-          <p>You are responsible for the reviews and photos you post. Don’t post anyone else’s private information.</p>
+          <p>You are responsible for the reviews and photos you post. Don’t post anyone else’s private information, hate, or sexual content. TasteTrails can remove objectionable posts. Report a post or person, block them, and delete your own posts.</p>
           <p>The app is provided as-is. Restaurant reservations made through third-party links are handled by those services, not by TasteTrails.</p>
           <p>You can stop using the app and delete your account at any time in Settings.</p>
         </div>
