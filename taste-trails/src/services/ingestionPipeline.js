@@ -7,6 +7,7 @@ import { getNodeMenuCatalog } from './menuCatalogNode.js'
 import { foldRestaurantName, knownRestaurantRecords } from './restaurantSources.js'
 import { areaKey, openCatalog } from './catalogStore.js'
 import { crawlRestaurantMenu, createFetcher } from './menuCrawl.js'
+import { geocodePlace } from './placeGeocode.js'
 
 const OSM_USER_AGENT = 'TasteTrail/1.0 (restaurant discovery; +https://tastetrails.app)'
 const OVERPASS_ENDPOINTS = [
@@ -115,19 +116,10 @@ export function createIngestionPipeline(options = {}) {
   }
 
   async function geocode(query) {
-    const text = String(query || '').trim()
-    if (text.length < 2) return null
-    const response = await fetchImpl(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=${encodeURIComponent(text)}`, {
-      headers: { 'User-Agent': OSM_USER_AGENT, Accept: 'application/json' },
-      signal: AbortSignal.timeout(12000)
+    return geocodePlace(query, fetchImpl, {
+      'User-Agent': OSM_USER_AGENT,
+      Accept: 'application/json'
     })
-    if (!response?.ok) return null
-    const payload = await response.json()
-    const hit = Array.isArray(payload) ? payload[0] : null
-    const latitude = finite(hit?.lat, 90)
-    const longitude = finite(hit?.lon, 180)
-    if (latitude == null || longitude == null) return null
-    return { latitude, longitude, label: hit.display_name || text }
   }
 
   async function discoverPlaces(lat, lng, miles) {

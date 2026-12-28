@@ -10,6 +10,7 @@ import { getNodeMenuCatalog } from './menuCatalogNode.js'
 import { menuLinksFromHtml, parseMenuHtml, parseMenuText } from './menuDocumentParser.js'
 import { foldRestaurantName, knownRestaurantRecords } from './restaurantSources.js'
 import { getIngestionPipeline } from './ingestionPipeline.js'
+import { geocodePlace } from './placeGeocode.js'
 
 const require = createRequire(import.meta.url)
 const defaultCacheDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../data/menu-cache')
@@ -559,18 +560,10 @@ export function createLiveMenuService(options = {}) {
   }
 
   async function geocodeQuery(query) {
-    const text = String(query || '').trim()
-    if (text.length < 2) return null
-    const response = await fetchImpl(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=${encodeURIComponent(text)}`, {
-      headers: { 'User-Agent': OSM_USER_AGENT, Accept: 'application/json' }
+    return geocodePlace(query, fetchImpl, {
+      'User-Agent': OSM_USER_AGENT,
+      Accept: 'application/json'
     })
-    if (!response?.ok) return null
-    const payload = await response.json()
-    const hit = Array.isArray(payload) ? payload[0] : null
-    const latitude = finiteCoord(hit?.lat, 90)
-    const longitude = finiteCoord(hit?.lon, 180)
-    if (latitude == null || longitude == null) return null
-    return { latitude, longitude, label: hit.display_name || text }
   }
 
   function menuStatusFor(place) {

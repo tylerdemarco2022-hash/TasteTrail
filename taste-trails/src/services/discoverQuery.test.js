@@ -19,3 +19,9 @@ test('device coordinates are used, and a missing location opens Charlotte', () =
   assert.equal(discoverSearch({ latitude: 120, longitude: 0 }).params.q, 'Charlotte, NC')
   assert.equal(discoverSearch({}).label, 'Charlotte')
 })
+
+test('a missing location still opens Charlotte', () => {
+  const fallback = discoverSearch(null)
+  assert.equal(fallback.params.q, 'Charlotte, NC')
+  assert.equal(fallback.label, 'Charlotte')
+})

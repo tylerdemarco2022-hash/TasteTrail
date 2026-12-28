@@ -248,3 +248,84 @@ test('same-named locations keep separate menus and do not repeat dishes', () => 
   assert.equal(pipeline.catalog.restaurantsNamed("Duckworth's Grill & Taphouse").length, 2)
   pipeline.stop()
 })
+
+test('Davidson, NC resolves to the city and returns saved restaurants there', async () => {
+  const dbPath = path.join(mkdtempSync(path.join(tmpdir(), 'taste-davidson-')), 'catalog.sqlite')
+  const nominatim = []
+  const pipeline = createIngestionPipeline({
+    dbPath,
+    importSaved: false,
+    hostDelayMs: 0,
+    fetchImpl: async (url) => {
+      const target = String(url)
+      nominatim.push(target)
+      if (target.includes('nominatim.openstreetmap.org')) {
+        if (target.includes('city=Davidson') && target.includes('North+Carolina')) {
+          return {
+            ok: true,
+            json: async () => ([{
+              lat: '35.4992614',
+              lon: '-80.8485218',
+              type: 'administrative',
+              addresstype: 'town',
+              name: 'Davidson',
+              display_name: 'Davidson, Mecklenburg County, North Carolina, United States'
+            }])
+          }
+        }
+        if (target.includes('q=28202')) {
+          return {
+            ok: true,
+            json: async () => ([{
+              lat: '35.2246232',
+              lon: '-80.8429979',
+              type: 'postcode',
+              addresstype: 'postcode',
+              display_name: '28202, Uptown, Charlotte, Mecklenburg County, North Carolina, United States'
+            }])
+          }
+        }
+        return {
+          ok: true,
+          json: async () => ([{
+            lat: '35.7902384',
+            lon: '-80.2115053',
+            type: 'administrative',
+            addresstype: 'county',
+            name: 'Davidson County',
+            display_name: 'Davidson County, North Carolina, United States'
+          }])
+        }
+      }
+      return { ok: false, status: 404, json: async () => ([]), text: async () => '', headers: { get: () => 'text/html' }, arrayBuffer: async () => Buffer.from('') }
+    }
+  })
+  const davidson = pipeline.catalog.upsertRestaurant({
+    name: 'Main Street Kitchen',
+    address: 'Davidson, NC',
+    city: 'Davidson',
+    latitude: 35.4993,
+    longitude: -80.8485
+  })
+  pipeline.catalog.replaceMenu(davidson.id, {
+    items: [
+      { name: 'Tomato Soup', price: 9 },
+      { name: 'Garden Salad', price: 12 },
+      { name: 'Roast Chicken', price: 22 },
+      { name: 'Pork Chop', price: 28 },
+      { name: 'Apple Cake', price: 8 }
+    ]
+  })
+  const listed = await pipeline.nearby({ q: 'Davidson, NC', radius: 3 })
+  assert.equal(listed.status, 200)
+  assert.match(listed.body.location.label, /Davidson, Mecklenburg County/)
+  assert.equal(listed.body.location.latitude, 35.4992614)
+  assert.equal(listed.body.restaurants.some((place) => place.name === 'Main Street Kitchen'), true)
+  assert.equal(nominatim.some((url) => url.includes('city=Davidson')), true)
+
+  const zip = await pipeline.nearby({ q: '28202', radius: 3 })
+  assert.equal(zip.status, 200)
+  assert.equal(zip.body.location.latitude, 35.2246232)
+  assert.match(zip.body.location.label, /28202/)
+  pipeline.stop()
+})
