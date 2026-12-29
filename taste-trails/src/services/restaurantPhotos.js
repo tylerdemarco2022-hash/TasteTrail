@@ -1,4 +1,27 @@
 const IMAGE_TYPES = /^image\/(jpeg|jpg|png|webp|gif)/i
+const DELIVERY_BRAND = /\b(grubhub|door[\s-]?dash|uber[\s-]?eats|seamless|postmates|caviar)\b/i
+const DELIVERY_HOST = /(^|\.)(grubhub|doordash|ubereats|seamless|postmates|caviar)\./i
+
+export function isDeliveryLogo(url) {
+  const value = String(url || '').trim()
+  if (!value) return false
+  let host = ''
+  let path = value
+  try {
+    const parsed = new URL(value, 'https://tastetrails.local')
+    host = parsed.hostname
+    path = `${parsed.pathname} ${parsed.search}`
+  } catch {
+    path = value
+  }
+  return DELIVERY_HOST.test(host) || DELIVERY_BRAND.test(`${host} ${path}`)
+}
+
+export function usableRestaurantPhoto(url) {
+  const value = String(url || '').trim()
+  if (!value || isDeliveryLogo(value)) return ''
+  return value
+}
 
 export function imageFromHtml(html, pageUrl) {
   const text = String(html || '')
@@ -8,7 +31,8 @@ export function imageFromHtml(html, pageUrl) {
   const content = match[0].match(/content=["']([^"']+)["']/i)
   if (!content?.[1]) return null
   try {
-    return new URL(content[1], pageUrl).href
+    const href = new URL(content[1], pageUrl).href
+    return isDeliveryLogo(href) ? null : href
   } catch {
     return null
   }
@@ -17,7 +41,7 @@ export function imageFromHtml(html, pageUrl) {
 export function choosePhoto(candidates = []) {
   const rank = { google: 1, website: 2, wikimedia: 3 }
   return [...candidates]
-    .filter((photo) => photo?.url && rank[photo.source])
+    .filter((photo) => photo?.url && rank[photo.source] && !isDeliveryLogo(photo.url))
     .sort((a, b) => rank[a.source] - rank[b.source])[0] || null
 }
 

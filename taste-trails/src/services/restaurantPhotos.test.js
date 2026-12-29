@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { choosePhoto, imageFromHtml, validatedImage } from './restaurantPhotos.js'
+import { choosePhoto, imageFromHtml, usableRestaurantPhoto, validatedImage } from './restaurantPhotos.js'
 
 test('photos prefer Google, then the restaurant site, then Wikimedia, then nothing', async () => {
   const chosen = choosePhoto([
@@ -29,4 +29,18 @@ test('photos prefer Google, then the restaurant site, then Wikimedia, then nothi
     { source: 'website', url: htmlFile ? 'https://bad.test/page' : '' },
     { source: 'wikimedia', url: 'https://commons.wikimedia.org/a.jpg' }
   ]).source, 'wikimedia')
+})
+
+test('a delivery-platform logo is replaced by the fallback and a restaurant photo is kept', () => {
+  const grubhub = 'https://morazanrestaurant.com/wp-content/uploads/2024/08/morazan-restaurant-salvadoran-honduran-mexican-cuisine-in-charlotte-north-carolina-grubhub.webp'
+  const diningRoom = 'https://aria.test/images/dining-room.jpg'
+  assert.equal(usableRestaurantPhoto(grubhub), '')
+  assert.equal(usableRestaurantPhoto('https://www.doordash.com/logo.png'), '')
+  assert.equal(usableRestaurantPhoto('https://cdn.example/uber-eats-badge.png'), '')
+  assert.equal(usableRestaurantPhoto(diningRoom), diningRoom)
+  assert.equal(usableRestaurantPhoto('https://img1.wsimg.com/isteam/ip/abc/logoSirs.png'), 'https://img1.wsimg.com/isteam/ip/abc/logoSirs.png')
+  assert.equal(usableRestaurantPhoto('https://imagedelivery.net/abc/photo/public'), 'https://imagedelivery.net/abc/photo/public')
+  assert.equal(choosePhoto([{ source: 'website', url: grubhub }]), null)
+  assert.equal(imageFromHtml(`<meta property="og:image" content="${grubhub}">`, 'https://morazanrestaurant.com/'), null)
+  assert.equal(imageFromHtml('<meta property="og:image" content="/images/dining-room.jpg">', 'https://aria.test/menu'), 'https://aria.test/images/dining-room.jpg')
 })

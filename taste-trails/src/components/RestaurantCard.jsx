@@ -2,16 +2,18 @@ import { useEffect, useState } from 'react'
 import { cuisineLabel } from '../services/cuisineLabel'
 import { menuTitle } from '../services/menuPresentation'
 import { testPhotoFor } from '../services/testPhoto'
+import { usableRestaurantPhoto } from '../services/restaurantPhotos'
 
 export function PlacePhoto({ src, attribution, className = '', alt = '', eager = false, testPhoto = '' }) {
   const [failed, setFailed] = useState(false)
   const [testFailed, setTestFailed] = useState(false)
-  useEffect(() => { setFailed(false); setTestFailed(false) }, [src, testPhoto])
-  const showReal = Boolean(src) && !failed
+  const photo = usableRestaurantPhoto(src)
+  useEffect(() => { setFailed(false); setTestFailed(false) }, [photo, testPhoto])
+  const showReal = Boolean(photo) && !failed
   const showTest = !showReal && Boolean(testPhoto) && !testFailed
   return (
     <div className={`relative overflow-hidden ${className} ${showReal || showTest ? '' : 'plate'}`} data-photo={showReal ? 'image' : showTest ? 'test' : 'fallback'}>
-      {showReal ? <img src={src} alt={alt} loading={eager ? 'eager' : 'lazy'} decoding="async" className="h-full w-full object-cover" onError={() => setFailed(true)} /> : null}
+      {showReal ? <img src={photo} alt={alt} loading={eager ? 'eager' : 'lazy'} decoding="async" className="h-full w-full object-cover" onError={() => setFailed(true)} /> : null}
       {showTest ? <img src={testPhoto} alt="" loading={eager ? 'eager' : 'lazy'} decoding="async" className="h-full w-full object-cover" onError={() => setTestFailed(true)} /> : null}
       {showTest ? <span className="absolute bottom-2 left-2 rounded-full bg-black/70 px-2 py-1 text-[10px] font-semibold tracking-wide text-white">TEST PHOTO</span> : null}
       {showReal && attribution ? <p className="sr-only">{attribution}</p> : null}
