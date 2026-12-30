@@ -115,6 +115,30 @@ export function isMenuHeading(value) {
   return Boolean(key) && SECTION_HEADINGS.has(key)
 }
 
+const NON_MENU_SECTIONS = new Set([
+  'info',
+  'information',
+  'about',
+  'about us',
+  'hours',
+  'hours of operation',
+  'contact',
+  'contact us',
+  'location',
+  'locations',
+  'home',
+  'order online',
+  'menu info',
+  'menu information'
+])
+
+export function isNonMenuSection(value) {
+  const key = headingKey(value)
+  if (!key) return false
+  if (NON_MENU_SECTIONS.has(key)) return true
+  return [...NON_MENU_SECTIONS].some((heading) => key === heading || key.endsWith(` ${heading}`))
+}
+
 export function isCodeArtifact(value) {
   const text = String(value || '')
   return /<\/?[a-z][\s\S]*>/i.test(text) || /\b(function|var|const|let)\b\s*[\w$]*\s*\(/.test(text) || /[{}]/.test(text)
@@ -272,13 +296,17 @@ export function groupPublishedSections(items) {
   }
   for (const item of applyMenuCategories(items)) {
     if (!item?.name) continue
+    if (isNonMenuSection(item.category)) {
+      push('Menu', item, false)
+      continue
+    }
     if (item.categorySource === 'published') {
       const menu = item.menu || menuLabelFromUrl(item.sourceUrl)
       const category = String(item.category || '').trim()
       const name = menu
         ? (category.toLowerCase() !== 'menu' && !category.toLowerCase().startsWith(menu.toLowerCase()) ? `${menu} · ${category}` : menu)
         : category
-      push(name, item, false)
+      push(isNonMenuSection(name) ? 'Menu' : name, item, false)
     } else {
       push(item.category || 'Entrées', item, true)
     }
