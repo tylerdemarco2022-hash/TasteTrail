@@ -63,11 +63,14 @@ export default function PostCard({ post, onOpen, onComment, onEdit, onDelete, on
         {isOwner && (
           <div className="absolute top-4 right-4">
             <button
+              type="button"
               onClick={() => setMenuOpen(!menuOpen)}
               className="p-2 rounded-xl glass hover:bg-white/50 text-gray-700 shadow-md"
               aria-label="Post actions"
+              aria-expanded={menuOpen}
+              aria-haspopup="menu"
             >
-              ⋯
+              <span aria-hidden="true">⋯</span>
             </button>
             {menuOpen && (
               <div className="absolute right-0 mt-2 w-36 glass rounded-xl shadow-2xl border border-white/30 overflow-hidden z-10">

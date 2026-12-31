@@ -1,6 +1,10 @@
 .env
 taste-trails/data/menu-cache/
+taste-trails/data/catalog.sqlite
+taste-trails/data/catalog.sqlite-*
+taste-trails/data/uploads/
 taste-trails/backend/data/social.json
+taste-trails/backend/data/sessions.json
 node_modules/
 dist/
 .DS_Store
