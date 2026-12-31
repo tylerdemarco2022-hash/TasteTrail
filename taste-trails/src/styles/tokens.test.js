@@ -20,4 +20,5 @@ test('spacing and type tokens stay on one scale', () => {
   assert.match(root, /--brand:\s*#c2410c/)
   assert.match(css, /\.surface\s*\{[^}]*border:\s*0/s)
   assert.match(css, /\.surface\s*\{[^}]*box-shadow:\s*none/s)
+  assert.match(css, /--tab-clearance:\s*calc\(7\.5rem \+ env\(safe-area-inset-bottom\)\)/)
 })

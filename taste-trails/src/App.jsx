@@ -404,7 +404,7 @@ function App() {
 
           {showSettings && (
             <div className="fixed inset-0 z-50 bg-black/30 backdrop-blur-sm">
-              <div className="absolute inset-0 overflow-y-auto pb-[calc(5rem+env(safe-area-inset-bottom))]">
+              <div className="absolute inset-0 overflow-y-auto pb-[var(--tab-clearance)]">
                 <Settings onClose={() => setShowSettings(false)} />
               </div>
             </div>

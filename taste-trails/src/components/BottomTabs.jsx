@@ -11,7 +11,7 @@ const TABS = [
 export default function BottomTabs({ active, unread = false, onTabClick }) {
   return (
     <nav
-      className="fixed inset-x-0 bottom-0 z-[70] bg-[var(--paper)]/95 backdrop-blur"
+      className="fixed inset-x-0 bottom-0 z-[70] border-t border-[var(--line)] bg-[var(--paper)]"
       style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
       aria-label="Main"
     >
